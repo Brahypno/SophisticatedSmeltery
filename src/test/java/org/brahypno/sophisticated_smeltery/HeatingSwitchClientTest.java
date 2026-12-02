@@ -23,10 +23,12 @@ import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.Button;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ToggleButton;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ItemButton;
+import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.WidgetBase;
 import org.brahypno.sophisticated_smeltery.client.MeltingHeatingSwitch;
 import org.brahypno.sophisticated_smeltery.client.MeltingUpgradeTab;
 import org.brahypno.sophisticated_smeltery.upgrade.MeltingUpgradeContainer;
 import org.lwjgl.glfw.GLFW;
+import slimeknights.tconstruct.library.recipe.FluidValues;
 
 /** Actual screen, scroll clipping, input dispatch, server packet and resize regression. Opt-in only. */
 @Mod.EventBusSubscriber(modid = SophisticatedSmeltery.MODID, value = Dist.CLIENT)
@@ -38,6 +40,7 @@ public final class HeatingSwitchClientTest {
     private static int mobHealth;
     private static int stoppedMobHealth;
     private static int slotPositionClicks;
+    private static boolean batchHeatingStarted;
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (!Boolean.getBoolean("sophisticatedsmeltery.heatingSwitchSmoke") || event.phase != TickEvent.Phase.END) return;
@@ -45,7 +48,9 @@ public final class HeatingSwitchClientTest {
         if (stage >= 9) return;
         boolean positionSmoke = Boolean.getBoolean("sophisticatedsmeltery.meltingSlotPositionSmoke");
         boolean distributionSmoke = Boolean.getBoolean("sophisticatedsmeltery.meltingDistributionSmoke");
-        if (++ticks > ((positionSmoke || distributionSmoke) && stage >= 5 ? 1200 : 7200)) throw new IllegalStateException("Actual backpack UI test timed out at stage " + stage
+        boolean stackedSmoke = Boolean.getBoolean("sophisticatedsmeltery.stackedMeltingSmoke");
+        boolean meltingSmoke = positionSmoke || distributionSmoke || stackedSmoke;
+        if (++ticks > (meltingSmoke && stage >= 5 ? 1200 : 7200)) throw new IllegalStateException("Actual backpack UI test timed out at stage " + stage
                 + ", melting slot position clicks=" + slotPositionClicks
                 + ", screen=" + (mc.screen == null ? "null" : mc.screen.getClass().getName()));
         if (stage == 0 && mc.screen != null && mc.screen.getClass().getSimpleName().equals("AccessibilityOnboardingScreen")) {
@@ -53,7 +58,7 @@ public final class HeatingSwitchClientTest {
         }
         if (stage == 0 && mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
             mc.options.guiScale().set(2);
-            resize(mc, 1280, distributionSmoke ? 900 : 480);
+            resize(mc, 1280, distributionSmoke || stackedSmoke ? 900 : 480);
             stage = 1;
             mc.createWorldOpenFlows().createFreshLevel("switch-test-" + System.currentTimeMillis(),
                     new LevelSettings("Switch UI test", GameType.CREATIVE, false, Difficulty.PEACEFUL,
@@ -61,7 +66,7 @@ public final class HeatingSwitchClientTest {
                     access -> access.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions());
         } else if (stage == 1 && mc.player != null && mc.getConnection() != null && mc.screen == null) {
             mc.getConnection().sendCommand(Boolean.getBoolean("sophisticatedsmeltery.foundryLayoutSmoke") ? "ssmeltery_test foundry" : "ssmeltery_test");
-            stage = positionSmoke || distributionSmoke ? 5 : 3;
+            stage = meltingSmoke ? 5 : 3;
             ticks = 0;
         }
     }
@@ -129,6 +134,10 @@ public final class HeatingSwitchClientTest {
             stage = 6;
         } else if (stage == 6 && container.isOpen()) {
             var melting = tabs.stream().filter(MeltingUpgradeTab.class::isInstance).findFirst().orElseThrow();
+            if (Boolean.getBoolean("sophisticatedsmeltery.stackedMeltingSmoke")) {
+                verifyStackedMelting(event, screen, melting, container, control);
+                return;
+            }
             if (Boolean.getBoolean("sophisticatedsmeltery.meltingDistributionSmoke")) {
                 verifyDistribution(event, screen, melting, container);
                 return;
@@ -184,6 +193,39 @@ public final class HeatingSwitchClientTest {
             }
         } else return;
         frames = 0;
+    }
+
+    private static void verifyStackedMelting(ScreenEvent.Render.Post event, StorageScreenBase<?> screen,
+                                             UpgradeSettingsTab<?> melting, MeltingUpgradeContainer container, MeltingHeatingSwitch control) {
+        var wrapper = container.getUpgradeWrapper();
+        int left = wrapper.getStorage().getInventoryHandler().getStackInSlot(0).getCount();
+        int output = wrapper.getTank().getContained();
+        if (!batchHeatingStarted) {
+            check(left == 16 && output == 0 && !wrapper.isHeating(), "Start both runs with 16 ingots and an empty tank");
+            click(screen, control.getX() + 3, control.getY() + 6);
+            batchHeatingStarted = true;
+            return;
+        }
+        if (left == 16 || output == 0) return;
+        int melted = size == 0 ? 1 : 16;
+        check(left == 16 - melted && output == melted * FluidValues.INGOT,
+                "The very first completed cycle syncs the configured input count and matching fluid volume");
+        melting.children().stream().filter(WidgetBase.class::isInstance).map(WidgetBase.class::cast)
+                .filter(child -> child.getWidth() == 106 && child.getHeight() == 106)
+                .findFirst().orElseThrow().renderTooltip(screen, event.getGuiGraphics(), melting.getX() + 110, melting.getY() + 129);
+        capture(event, size == 0 ? "stacked-melting-off" : "stacked-melting-on");
+        var mc = Minecraft.getInstance();
+        if (size++ == 0) {
+            mc.player.closeContainer();
+            mc.getConnection().sendCommand("ssmeltery_test stacked_melting");
+            batchHeatingStarted = false;
+            stage = 5;
+            frames = 0;
+        } else {
+            SophisticatedSmeltery.LOGGER.info("STACKED MELTING UI PASSED: first cycle melted 1 ingot by default and 16 with the config enabled");
+            stage = 9;
+            mc.stop();
+        }
     }
 
     private static void verifyDistribution(ScreenEvent.Render.Post event, StorageScreenBase<?> screen,

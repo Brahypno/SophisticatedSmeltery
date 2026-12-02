@@ -4,6 +4,7 @@ import java.util.function.Predicate;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.items.IItemHandler;
+import org.brahypno.sophisticated_smeltery.ServerConfig;
 import slimeknights.tconstruct.library.recipe.melting.IMeltingRecipe;
 import slimeknights.tconstruct.smeltery.block.entity.module.MeltingModule;
 
@@ -42,12 +43,21 @@ public final class BackpackSlotInput {
     }
 
     public boolean finish(Predicate<IMeltingRecipe> nativeOutput, IMeltingRecipe recipe) {
-        if (view.isEmpty() || !ItemStack.matches(inventory.extractItem(slot, view.getCount(), true), view)) return false;
-        // These actions run together on the server thread. Retain the native
-        // controller's output/byproduct implementation and capacity checks.
-        if (!nativeOutput.test(recipe)) return false;
-        ItemStack consumed = inventory.extractItem(slot, view.getCount(), false);
-        if (!ItemStack.matches(consumed, view)) throw new IllegalStateException("Backpack input changed during melting completion");
+        if (view.isEmpty()) return false;
+        int nativeCount = view.getCount();
+        int requested = ServerConfig.STACKED_MELTING.get() ? Math.min(lastCount, Math.max(nativeCount, view.getMaxStackSize())) : nativeCount;
+        ItemStack available = inventory.extractItem(slot, requested, true);
+        if (!ItemStack.isSameItemSameTags(available, view)) return false;
+        int limit = Math.min(requested, available.getCount());
+        int melted = 0;
+        // Feed the controller one native recipe batch at a time. This preserves
+        // its output, ore bonuses, byproducts and tank capacity checks.
+        while (melted <= limit - nativeCount && nativeOutput.test(recipe)) melted += nativeCount;
+        if (melted == 0) return false;
+        ItemStack consumed = inventory.extractItem(slot, melted, false);
+        if (consumed.getCount() != melted || !ItemStack.isSameItemSameTags(consumed, view)) {
+            throw new IllegalStateException("Backpack input changed during melting completion");
+        }
         return true;
     }
 

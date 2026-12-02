@@ -73,6 +73,43 @@ public final class FurnaceGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID)
+    public static void stackedMeltingUsesOneCycleAndLeavesInputsThatDoNotFit(GameTestHelper helper) {
+        var config = ServerConfig.STACKED_MELTING;
+        boolean original = config.get();
+        helper.assertTrue(!config.getDefault(), "Stacked melting is opt-in");
+        NativeFurnace furnace = smeltery();
+        ItemStackHandler inventory = inputs(furnace, helper);
+        var tank = furnace.controller().getTank();
+        var execute = IFluidHandler.FluidAction.EXECUTE;
+        try {
+            config.set(false);
+            finish(furnace);
+            helper.assertTrue(inventory.getStackInSlot(0).getCount() == 63 && tank.getContained() == FluidValues.INGOT,
+                    "With the config off, one cycle melts exactly one ingot");
+            tank.drain(Integer.MAX_VALUE, execute);
+
+            config.set(true);
+            finish(furnace);
+            int capacity = tank.getCapacity();
+            int afterBatch = 63 - capacity / FluidValues.INGOT;
+            helper.assertTrue(tank.getContained() == capacity && inventory.getStackInSlot(0).getCount() == afterBatch,
+                    "One cycle melts multiple ingots, consuming exactly what the tank can hold");
+            finish(furnace);
+            helper.assertTrue(inventory.getStackInSlot(0).getCount() == afterBatch
+                            && furnace.melting().getCurrentTime(0) == MeltingModule.NO_SPACE,
+                    "A full tank consumes nothing");
+
+            tank.drain(3 * FluidValues.INGOT, execute);
+            finish(furnace);
+            helper.assertTrue(tank.getContained() == capacity && inventory.getStackInSlot(0).getCount() == afterBatch - 3,
+                    "A blocked batch retries after draining fluid and only consumes what fits");
+        } finally {
+            config.set(original);
+        }
+        helper.succeed();
+    }
+
     @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID, batch = "recipe_reload")
     public static void inputLifecycleAndRecipeReloadConserveItems(GameTestHelper helper) {
         NativeFurnace original = smeltery();
@@ -194,6 +231,30 @@ public final class FurnaceGameTests {
         nativeController.getMeltingInventory().heatItems(3000, 100000);
         helper.assertTrue(portable.controller().getTank().getFluids().equals(nativeController.getTank().getFluids()), "Foundry outputs must match native outputs");
         helper.assertTrue(inventory.getStackInSlot(0).getCount() == 63, "Foundry consumes only one input");
+
+        // Four native cycles and one enabled stacked cycle must yield identical byproducts.
+        inventory.setStackInSlot(0, new ItemStack(Items.RAW_IRON, 4));
+        for (int cycle = 0; cycle < 4; cycle++) {
+            nativeController.getMeltingInventory().setStackInSlot(0, new ItemStack(Items.RAW_IRON));
+            nativeController.getMeltingInventory().heatItems(3000, 100000);
+            nativeController.getMeltingInventory().heatItems(3000, 100000);
+        }
+        var config = ServerConfig.STACKED_MELTING;
+        boolean original = config.get();
+        try {
+            config.set(true);
+            finish(portable);
+        } finally {
+            config.set(original);
+        }
+        var stackedOutput = portable.controller().getTank().getFluids();
+        var nativeOutput = nativeController.getTank().getFluids();
+        helper.assertTrue(inventory.getStackInSlot(0).isEmpty() && stackedOutput.size() == nativeOutput.size(),
+                "Stacked melting consumes the whole input and yields the same foundry fluids");
+        for (int index = 0; index < nativeOutput.size(); index++) {
+            helper.assertTrue(stackedOutput.get(index).isFluidStackIdentical(nativeOutput.get(index)),
+                    "Stacked melting preserves the exact native foundry output for each input");
+        }
         helper.succeed();
     }
 

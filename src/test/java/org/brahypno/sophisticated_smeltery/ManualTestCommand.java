@@ -32,6 +32,10 @@ public final class ManualTestCommand {
                 .requires(source -> source.hasPermission(2))
                 .executes(context -> give(context, false))
                 .then(Commands.literal("smeltery").executes(context -> give(context, false)))
+                .then(Commands.literal("stacked_melting").executes(context -> {
+                    ServerConfig.STACKED_MELTING.set(true);
+                    return give(context, false);
+                }))
                 .then(Commands.literal("casting").executes(context -> give(context, false, true)))
                 .then(Commands.literal("casting_expansion").executes(ManualTestCommand::giveCastingExpansion))
                 .then(Commands.literal("alloyer").executes(ManualTestCommand::giveAlloyer))
@@ -230,6 +234,7 @@ public final class ManualTestCommand {
         boolean advancedTransmute = Boolean.getBoolean("sophisticatedsmeltery.transmuteControlsSmoke");
         boolean transmute = Boolean.getBoolean("sophisticatedsmeltery.transmuteMobSmoke") || advancedTransmute;
         boolean missing = Boolean.getBoolean("sophisticatedsmeltery.missingControllerSmoke");
+        boolean stackedMeltingSmoke = Boolean.getBoolean("sophisticatedsmeltery.stackedMeltingSmoke");
         ItemStack controllerStack = transmute ? transmuteItem("transmute_controller", 1) : new ItemStack(controller);
         ItemStack upgradeStack = ControllerBinding.bind(new ItemStack(advancedTransmute
                 ? SophisticatedSmeltery.ADVANCED_TRANSMUTE_UPGRADE.get() : SophisticatedSmeltery.MELTING_UPGRADE.get()), controllerStack);
@@ -244,8 +249,10 @@ public final class ManualTestCommand {
                     : new ItemStack((foundry ? TinkerSmeltery.scorchedTank : TinkerSmeltery.searedTank).get(SearedTankBlock.TankType.FUEL_TANK));
             TankItem.setTank(tank, new FluidStack(Fluids.LAVA, 1000));
             wrapper.getComponents().setStackInSlot(1, tank);
-            wrapper.getTank().fill(new FluidStack(TinkerFluids.moltenIron.get(), 1000), IFluidHandler.FluidAction.EXECUTE);
-            wrapper.getTank().fill(new FluidStack(TinkerFluids.moltenGold.get(), 1000), IFluidHandler.FluidAction.EXECUTE);
+            if (!stackedMeltingSmoke) {
+                wrapper.getTank().fill(new FluidStack(TinkerFluids.moltenIron.get(), 1000), IFluidHandler.FluidAction.EXECUTE);
+                wrapper.getTank().fill(new FluidStack(TinkerFluids.moltenGold.get(), 1000), IFluidHandler.FluidAction.EXECUTE);
+            }
             wrapper.persist();
         }
         if (Boolean.getBoolean("sophisticatedsmeltery.heatingSwitchSmoke")) {
@@ -263,7 +270,9 @@ public final class ManualTestCommand {
             castingWrapper.casting().inventory().setStackInSlot(0, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
                     .get(new net.minecraft.resources.ResourceLocation("tconstruct", "ingot_cast"))));
         }
-        if (Boolean.getBoolean("sophisticatedsmeltery.meltingDistributionSmoke")) {
+        if (stackedMeltingSmoke) {
+            storage.getInventoryHandler().setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 16));
+        } else if (Boolean.getBoolean("sophisticatedsmeltery.meltingDistributionSmoke")) {
             storage.getInventoryHandler().setStackInSlot(0, new ItemStack(Items.RAW_IRON, 64));
             storage.getInventoryHandler().setStackInSlot(storage.getInventoryHandler().getSlots() - 1, new ItemStack(Items.GOLD_INGOT, 7));
         } else {
