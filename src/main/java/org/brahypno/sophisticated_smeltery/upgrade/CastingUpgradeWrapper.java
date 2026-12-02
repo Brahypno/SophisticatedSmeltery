@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
 import net.p3pp3rf1y.sophisticatedcore.api.IStorageWrapper;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.IStackableContentsUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ITickableUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeWrapperBase;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.tank.TankUpgradeItem;
@@ -20,7 +21,8 @@ import org.brahypno.sophisticated_smeltery.casting.PortableCasting;
 import org.brahypno.sophisticated_smeltery.furnace.UpgradeTankHandler;
 import org.brahypno.sophisticated_smeltery.furnace.StorageSlotTransfer;
 
-public final class CastingUpgradeWrapper extends UpgradeWrapperBase<CastingUpgradeWrapper, CastingUpgradeItem> implements ITickableUpgrade {
+public final class CastingUpgradeWrapper extends UpgradeWrapperBase<CastingUpgradeWrapper, CastingUpgradeItem>
+        implements ITickableUpgrade, IStackableContentsUpgrade {
     public static final String STATE = "casting";
     private final PortableCasting casting;
     private boolean dirty;
@@ -32,7 +34,10 @@ public final class CastingUpgradeWrapper extends UpgradeWrapperBase<CastingUpgra
     public CastingUpgradeWrapper(IStorageWrapper storage, ItemStack upgrade, Consumer<ItemStack> save) {
         super(storage, upgrade, save);
         CompoundTag state = upgrade.getTag() == null ? new CompoundTag() : upgrade.getTag().getCompound(STATE);
-        casting = new PortableCasting(state, this::changed, upgradeItem.isScorched());
+        casting = new PortableCasting(state, this::changed, upgradeItem.isScorched(), stack -> {
+            var inventory = storageWrapper.getInventoryHandler();
+            return stack.isEmpty() ? inventory.getBaseSlotLimit() : inventory.getBaseStackLimit(stack);
+        });
     }
 
     private void changed() {
@@ -67,6 +72,12 @@ public final class CastingUpgradeWrapper extends UpgradeWrapperBase<CastingUpgra
         return storageWrapper.getUpgradeHandler().getTypeWrappers(MeltingUpgradeItem.TYPE).stream().findFirst();
     }
     public boolean canRemove() { return !casting.hasFluid(); }
+
+    @Override public int getMinimumMultiplierRequired() {
+        ItemStack stack = casting.inventory().getStackInSlot(1);
+        // Core's downgrade hook takes a whole multiplier, so round up.
+        return stack.isEmpty() ? 0 : 1 + (stack.getCount() - 1) / stack.getMaxStackSize();
+    }
 
     private List<FluidSource> fluidSources() {
         List<FluidSource> sources = new ArrayList<>();

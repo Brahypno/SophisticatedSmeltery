@@ -15,6 +15,9 @@ public final class CastingUpgradeContainer extends UpgradeContainerBase<CastingU
         slots.add(new SlotSuppliedHandler(() -> upgradeWrapper.casting().inventory(), 0, -2000, -2000));
         slots.add(new SlotSuppliedHandler(() -> upgradeWrapper.casting().inventory(), 1, -2000, -2000) {
             @Override public boolean mayPlace(ItemStack stack) { return false; }
+            @Override public int getMaxStackSize(ItemStack stack) { return upgradeWrapper.casting().outputLimit(stack); }
+            // A matching cursor stack may take part of the output as well.
+            @Override public boolean allowModification(Player player) { return mayPickup(player); }
         });
     }
     public void action(String action) {

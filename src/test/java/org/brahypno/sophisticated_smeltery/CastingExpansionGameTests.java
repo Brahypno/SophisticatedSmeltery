@@ -4,12 +4,14 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
+import net.minecraftforge.fluids.capability.templates.FluidTank;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.BackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
@@ -56,6 +58,60 @@ public final class CastingExpansionGameTests {
     }
     private static void tick(GameTestHelper helper, CastingUpgradeWrapper casting, int count) {
         for (int tick = 0; tick < count; tick++) casting.tick(null, helper.getLevel(), BlockPos.ZERO);
+    }
+
+    @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID)
+    public static void largeCastingOutputFollowsBackpackCapacityAndSurvivesRemoval(GameTestHelper helper) {
+        var storage = storage(true, 0);
+        var upgrades = storage.getUpgradeHandler();
+        var gold = ModItems.STACK_UPGRADE_TIER_2.get();
+        var iron = ModItems.STACK_UPGRADE_TIER_1.get();
+        var caster = casting(storage);
+        helper.assertTrue(caster.casting().outputLimit(new ItemStack(Items.IRON_INGOT)) == 64, "Default output capacity");
+        helper.assertTrue(upgrades.insertItem(2, new ItemStack(gold), false).isEmpty(), "Install the 4x stack upgrade normally");
+        caster = casting(storage);
+        var inventory = caster.casting().inventory();
+        inventory.setStackInSlot(0, cast("ingot_cast"));
+        inventory.setStackInSlot(1, new ItemStack(Items.IRON_INGOT, 127));
+        var tank = new FluidTank(90);
+        tank.fill(new FluidStack(TinkerFluids.moltenIron.get(), 90), FluidAction.EXECUTE);
+        helper.assertTrue(inventory.getSlotLimit(0) == 1 && inventory.getSlotLimit(1) == 256,
+                "Stack upgrade scales only the output slot");
+        var snowball = new ItemStack(Items.SNOWBALL);
+        helper.assertTrue(caster.casting().outputLimit(snowball) == storage.getInventoryHandler().getBaseStackLimit(snowball),
+                "Small base stacks follow the host item rules");
+        helper.assertTrue(caster.casting().pour(helper.getLevel(), tank) == 90, "Cast across the signed-byte limit");
+        tick(helper, caster, 60);
+        helper.assertTrue(inventory.getStackInSlot(1).getCount() == 128, "Complete casting above 127");
+
+        var tagged = new ItemStack(Items.IRON_INGOT, 256);
+        tagged.getOrCreateTag().putString("test", "saved output");
+        inventory.setStackInSlot(1, tagged);
+        helper.assertTrue(!gold.canRemoveUpgradeFrom(storage, false).isSuccessful()
+                        && !gold.canSwapUpgradeFor(new ItemStack(iron), 2, storage, false).isSuccessful(),
+                "Core rejects removing or downgrading a stack upgrade needed by casting output");
+        ItemStack removed = upgrades.extractItem(1, 1, false);
+        ItemStack saved = ItemStack.of(removed.save(new CompoundTag()));
+        helper.assertTrue(upgrades.insertItem(1, saved, false).isEmpty(), "Reinstall the saved casting upgrade");
+        caster = casting(storage);
+        inventory = caster.casting().inventory();
+        helper.assertTrue(ItemStack.matches(inventory.getStackInSlot(1), tagged), "Reinstall preserves size and tags even when a legacy Count would be zero");
+        helper.assertTrue(inventory.extractItem(1, 64, false).getCount() == 64
+                        && inventory.extractItem(1, 64, false).getCount() == 64 && inventory.getStackInSlot(1).getCount() == 128
+                        && gold.canSwapUpgradeFor(new ItemStack(iron), 2, storage, false).isSuccessful(),
+                "Taking two normal stacks leaves exactly what the lower tier can support");
+
+        upgrades.setStackInSlot(2, ItemStack.EMPTY);
+        caster = casting(storage);
+        inventory = caster.casting().inventory();
+        helper.assertTrue(inventory.getStackInSlot(1).getCount() == 128 && inventory.getSlotLimit(1) == 64,
+                "Rebuilding after an external downgrade does not discard the over-capacity items");
+        inventory.setStackInSlot(1, new ItemStack(Items.IRON_INGOT, 128));
+        tank.fill(new FluidStack(TinkerFluids.moltenIron.get(), 90), FluidAction.EXECUTE);
+        helper.assertTrue(caster.casting().pour(helper.getLevel(), tank) == 0 && tank.getFluidAmount() == 90
+                        && inventory.getStackInSlot(1).getCount() == 128,
+                "An externally reduced capacity holds the existing output and blocks another pour");
+        helper.succeed();
     }
 
     @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID)

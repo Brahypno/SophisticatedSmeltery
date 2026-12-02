@@ -1,7 +1,9 @@
 package org.brahypno.sophisticated_smeltery.casting;
 
+import java.util.function.ToIntFunction;
 import javax.annotation.Nullable;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
@@ -32,6 +34,7 @@ public final class PortableCasting {
     private static int recipeEpoch;
     private final Runnable changed;
     private final boolean requireCast;
+    private final ToIntFunction<ItemStack> outputLimit;
     private final ItemStackHandler inventory;
     private ItemStack lockedCast = ItemStack.EMPTY;
     private boolean resultInInput;
@@ -66,12 +69,18 @@ public final class PortableCasting {
     }
 
     public PortableCasting(CompoundTag state, Runnable changed, boolean requireCast) {
+        this(state, changed, requireCast, stack -> Math.min(64, stack.getMaxStackSize()));
+    }
+
+    public PortableCasting(CompoundTag state, Runnable changed, boolean requireCast, ToIntFunction<ItemStack> outputLimit) {
         this.changed = changed;
         this.requireCast = requireCast;
+        this.outputLimit = outputLimit;
         lockedCast = ItemStack.of(state.getCompound("lockedCast"));
         resultInInput = state.getBoolean("resultInInput");
         inventory = new ItemStackHandler(2) {
-            @Override public int getSlotLimit(int slot) { return slot == 0 ? 1 : 64; }
+            @Override public int getSlotLimit(int slot) { return getStackLimit(slot, getStackInSlot(slot)); }
+            @Override protected int getStackLimit(int slot, ItemStack stack) { return slot == 0 ? 1 : outputLimit(stack); }
             @Override public boolean isItemValid(int slot, ItemStack stack) {
                 return slot == 0 && fluid.isEmpty() && (lockedCast.isEmpty() || ItemStack.isSameItemSameTags(lockedCast, stack));
             }
@@ -89,7 +98,16 @@ public final class PortableCasting {
         mode = state.getBoolean("basin") ? Mode.BASIN : Mode.TABLE;
         fluid = FluidStack.loadFluidStackFromNBT(state.getCompound("fluid"));
         recipeFluid = fluid;
-        if (state.contains("inventory")) inventory.deserializeNBT(state.getCompound("inventory"));
+        if (state.contains("inventory")) {
+            CompoundTag savedInventory = state.getCompound("inventory");
+            inventory.deserializeNBT(savedInventory);
+            for (Tag entry : savedInventory.getList("Items", Tag.TAG_COMPOUND)) {
+                CompoundTag stack = (CompoundTag)entry;
+                if (stack.getInt("Slot") == 1 && stack.contains("realCount", Tag.TAG_INT)) {
+                    inventory.setStackInSlot(1, inventory.getStackInSlot(1).copyWithCount(stack.getInt("realCount")));
+                }
+            }
+        }
         timer = state.getInt("timer");
         recipeId = ResourceLocation.tryParse(state.getString("recipe"));
         loading = false;
@@ -97,6 +115,7 @@ public final class PortableCasting {
 
     public static void invalidateRecipes() { recipeEpoch++; }
     public ItemStackHandler inventory() { return inventory; }
+    public int outputLimit(ItemStack stack) { return outputLimit.applyAsInt(stack); }
     public Mode mode() { return mode; }
     public boolean requiresCast() { return requireCast; }
     public ItemStack lockedCast() { return lockedCast.copy(); }
@@ -167,7 +186,7 @@ public final class PortableCasting {
             updateRecipeAmounts();
         }
         if (recipe == null || required <= 0) return 0;
-        if (!canAcceptResult(level)) {
+        if (!canAcceptResult(recipe.assemble(context, level.registryAccess()), recipe.isConsumed(context), recipe.switchSlots())) {
             if (fluid.isEmpty()) clearRecipe();
             return 0;
         }
@@ -207,7 +226,7 @@ public final class PortableCasting {
             ItemStack output = recipe.assemble(context, level.registryAccess());
             boolean consumed = recipe.isConsumed(context);
             boolean switchSlots = recipe.switchSlots();
-            if (!canAcceptOutput(switchSlots ? (consumed ? ItemStack.EMPTY : inventory.getStackInSlot(0)) : output)) return;
+            if (!canAcceptResult(output, consumed, switchSlots)) return;
             int used = required;
             // Exactly the native no-redstone slot policy, including dynamic cast consumption.
             loading = true;
@@ -230,19 +249,17 @@ public final class PortableCasting {
         changed.run();
     }
 
-    private boolean canAcceptResult(Level level) {
-        ItemStack output = recipe.switchSlots()
-                ? (recipe.isConsumed(context) ? ItemStack.EMPTY : inventory.getStackInSlot(0))
-                : recipe.assemble(context, level.registryAccess());
-        return canAcceptOutput(output);
+    private boolean canAcceptResult(ItemStack result, boolean consumed, boolean switchSlots) {
+        if (!switchSlots) return canAcceptOutput(result);
+        return result.getCount() <= inventory.getSlotLimit(0)
+                && canAcceptOutput(consumed ? ItemStack.EMPTY : inventory.getStackInSlot(0));
     }
 
     private boolean canAcceptOutput(ItemStack output) {
         ItemStack stored = inventory.getStackInSlot(1);
         if (output.isEmpty()) return true;
-        return stored.isEmpty() ? output.getCount() <= Math.min(64, output.getMaxStackSize())
-                : ItemStack.isSameItemSameTags(stored, output)
-                && (long)stored.getCount() + output.getCount() <= Math.min(64, stored.getMaxStackSize());
+        return (stored.isEmpty() || ItemStack.isSameItemSameTags(stored, output))
+                && (long)stored.getCount() + output.getCount() <= outputLimit(output);
     }
 
     private void appendOutput(ItemStack output) {
@@ -278,7 +295,18 @@ public final class PortableCasting {
         state.putBoolean("basin", mode == Mode.BASIN);
         state.put("lockedCast", lockedCast.save(new CompoundTag()));
         state.putBoolean("resultInInput", resultInInput);
-        state.put("inventory", inventory.serializeNBT());
+        CompoundTag savedInventory = inventory.serializeNBT();
+        int outputCount = inventory.getStackInSlot(1).getCount();
+        if (outputCount > Byte.MAX_VALUE) {
+            for (Tag entry : savedInventory.getList("Items", Tag.TAG_COMPOUND)) {
+                CompoundTag stack = (CompoundTag)entry;
+                if (stack.getInt("Slot") != 1) continue;
+                // Keep the vanilla stack decodable while retaining the full count.
+                stack.putByte("Count", (byte)1);
+                stack.putInt("realCount", outputCount);
+            }
+        }
+        state.put("inventory", savedInventory);
         state.put("fluid", fluid.writeToNBT(new CompoundTag()));
         state.putInt("timer", timer);
         if (recipeId != null) state.putString("recipe", recipeId.toString());

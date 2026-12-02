@@ -27,6 +27,7 @@ import net.p3pp3rf1y.sophisticatedstorage.block.StorageBlockEntity;
 import net.p3pp3rf1y.sophisticatedstorage.block.StorageLinkedStorageEndpointAdapter;
 import net.p3pp3rf1y.sophisticatedstorage.block.WoodStorageBlockEntity;
 import net.p3pp3rf1y.sophisticatedstorage.init.ModBlocks;
+import net.p3pp3rf1y.sophisticatedstorage.init.ModItems;
 import org.brahypno.sophisticated_smeltery.compat.StorageCompat;
 import org.brahypno.sophisticated_smeltery.furnace.ControllerBinding;
 import org.brahypno.sophisticated_smeltery.furnace.StorageSlotTransfer;
@@ -148,6 +149,52 @@ public final class StorageCompatibilityGameTests {
         for (int tick = 0; tick < 80; tick++) casting.tick(null, helper.getLevel(), block.getBlockPos());
         helper.assertTrue(!casting.casting().inventory().getStackInSlot(1).isEmpty(), "Casting completes in a storage container");
         helper.assertTrue(alloyer.getBackpackTanks().isEmpty(), "Storage does not invent a tank upgrade");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID)
+    public static void storageCastingRetainsLargeOutputAcrossReloadAndPartialExport(GameTestHelper helper) {
+        BlockPos pos = new BlockPos(1, 1, 1);
+        var block = place(helper, pos, ModBlocks.NETHERITE_CHEST.get());
+        var storage = block.getStorageWrapper();
+        var furnace = install(storage);
+        var upgrades = storage.getUpgradeHandler();
+        helper.assertTrue(upgrades.insertItem(1, new ItemStack(SophisticatedSmeltery.STORAGE_SCORCHED_CASTING_UPGRADE.get()), false).isEmpty()
+                && upgrades.insertItem(2, new ItemStack(ModItems.STACK_UPGRADE_TIER_4.get()), false).isEmpty(),
+                "Install casting and stack upgrades through the Storage host");
+        var casting = (CastingUpgradeWrapper)upgrades.getSlotWrappers().get(1);
+        var inventory = casting.casting().inventory();
+        int capacity = storage.getInventoryHandler().getBaseStackLimit(new ItemStack(Items.IRON_INGOT));
+        helper.assertTrue(capacity >= 1024 && inventory.getSlotLimit(1) == capacity, "Casting takes the high-tier Storage capacity");
+        inventory.setStackInSlot(0, new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("tconstruct", "ingot_cast"))));
+        inventory.setStackInSlot(1, new ItemStack(Items.IRON_INGOT, capacity - 1));
+        furnace = furnace(storage);
+        furnace.getTank().fill(iron(180), FluidAction.EXECUTE);
+        helper.assertTrue(casting.pour(helper.getLevel()) == 90, "Cast the final ingot at the scaled capacity");
+        for (int tick = 0; tick < 60; tick++) casting.tick(null, helper.getLevel(), block.getBlockPos());
+        helper.assertTrue(inventory.getStackInSlot(1).getCount() == capacity && casting.pour(helper.getLevel()) == 0
+                && furnace.getTank().getContained() == 90, "Full upgraded output blocks the next pour without spending fluid");
+
+        CompoundTag saved = block.saveWithFullMetadata();
+        block.onChunkUnloaded();
+        helper.getLevel().removeBlockEntity(block.getBlockPos());
+        var restored = new net.p3pp3rf1y.sophisticatedstorage.block.ChestBlockEntity(block.getBlockPos(), block.getBlockState());
+        restored.load(saved);
+        helper.getLevel().setBlockEntity(restored);
+        restored.onLoad();
+        storage = restored.getStorageWrapper();
+        casting = (CastingUpgradeWrapper)storage.getUpgradeHandler().getSlotWrappers().get(1);
+        inventory = casting.casting().inventory();
+        helper.assertTrue(inventory.getStackInSlot(1).is(Items.IRON_INGOT)
+                && inventory.getStackInSlot(1).getCount() == capacity, "Block NBT preserves the full upgraded output");
+
+        var host = storage.getInventoryHandler();
+        for (int slot = 1; slot < host.getSlots(); slot++) host.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, capacity));
+        host.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, capacity - 17));
+        casting.setOutputToStorage(true);
+        casting.tick(null, helper.getLevel(), restored.getBlockPos());
+        helper.assertTrue(host.getStackInSlot(0).getCount() == capacity && inventory.getStackInSlot(1).getCount() == capacity - 17,
+                "Automatic export keeps the exact remainder when the host fills up");
         helper.succeed();
     }
 
