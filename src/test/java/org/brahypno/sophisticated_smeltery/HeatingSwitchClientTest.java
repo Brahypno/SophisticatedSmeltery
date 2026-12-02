@@ -12,6 +12,7 @@ import net.minecraft.world.level.LevelSettings;
 import net.minecraft.world.level.WorldDataConfiguration;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.item.Items;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.event.TickEvent;
@@ -19,6 +20,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
+import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.Button;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ToggleButton;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ItemButton;
 import org.brahypno.sophisticated_smeltery.client.MeltingHeatingSwitch;
@@ -42,7 +44,8 @@ public final class HeatingSwitchClientTest {
         var mc = Minecraft.getInstance();
         if (stage >= 9) return;
         boolean positionSmoke = Boolean.getBoolean("sophisticatedsmeltery.meltingSlotPositionSmoke");
-        if (++ticks > (positionSmoke && stage >= 5 ? 1200 : 7200)) throw new IllegalStateException("Actual backpack UI test timed out at stage " + stage
+        boolean distributionSmoke = Boolean.getBoolean("sophisticatedsmeltery.meltingDistributionSmoke");
+        if (++ticks > ((positionSmoke || distributionSmoke) && stage >= 5 ? 1200 : 7200)) throw new IllegalStateException("Actual backpack UI test timed out at stage " + stage
                 + ", melting slot position clicks=" + slotPositionClicks
                 + ", screen=" + (mc.screen == null ? "null" : mc.screen.getClass().getName()));
         if (stage == 0 && mc.screen != null && mc.screen.getClass().getSimpleName().equals("AccessibilityOnboardingScreen")) {
@@ -50,7 +53,7 @@ public final class HeatingSwitchClientTest {
         }
         if (stage == 0 && mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
             mc.options.guiScale().set(2);
-            resize(mc, 1280, 480);
+            resize(mc, 1280, distributionSmoke ? 900 : 480);
             stage = 1;
             mc.createWorldOpenFlows().createFreshLevel("switch-test-" + System.currentTimeMillis(),
                     new LevelSettings("Switch UI test", GameType.CREATIVE, false, Difficulty.PEACEFUL,
@@ -58,7 +61,7 @@ public final class HeatingSwitchClientTest {
                     access -> access.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions());
         } else if (stage == 1 && mc.player != null && mc.getConnection() != null && mc.screen == null) {
             mc.getConnection().sendCommand(Boolean.getBoolean("sophisticatedsmeltery.foundryLayoutSmoke") ? "ssmeltery_test foundry" : "ssmeltery_test");
-            stage = positionSmoke ? 5 : 3;
+            stage = positionSmoke || distributionSmoke ? 5 : 3;
             ticks = 0;
         }
     }
@@ -126,6 +129,10 @@ public final class HeatingSwitchClientTest {
             stage = 6;
         } else if (stage == 6 && container.isOpen()) {
             var melting = tabs.stream().filter(MeltingUpgradeTab.class::isInstance).findFirst().orElseThrow();
+            if (Boolean.getBoolean("sophisticatedsmeltery.meltingDistributionSmoke")) {
+                verifyDistribution(event, screen, melting, container);
+                return;
+            }
             if (Boolean.getBoolean("sophisticatedsmeltery.meltingSlotPositionSmoke")) {
                 if (!verifySlotPosition(event, screen, melting, container)) return;
                 if (size++ == 0) {
@@ -177,6 +184,39 @@ public final class HeatingSwitchClientTest {
             }
         } else return;
         frames = 0;
+    }
+
+    private static void verifyDistribution(ScreenEvent.Render.Post event, StorageScreenBase<?> screen,
+                                           UpgradeSettingsTab<?> melting, MeltingUpgradeContainer container) {
+        var wrapper = container.getUpgradeWrapper();
+        var inventory = wrapper.getStorage().getInventoryHandler();
+        var position = melting.children().stream().filter(ToggleButton.class::isInstance)
+                .map(ToggleButton.class::cast).findFirst().orElseThrow();
+        var distribute = melting.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                .filter(button -> button.getX() + button.getWidth() + 2 == position.getX()
+                        && button.getY() == position.getY()).findFirst().orElseThrow();
+        int count = wrapper.getMeltingSlotCount();
+        check(count > 1 && count < 64 && inventory.getStackInSlot(inventory.getSlots() - 1).is(Items.GOLD_INGOT),
+                "Use a multi-slot melting range with a stack outside it");
+        if (slotPositionClicks == 0) {
+            check(inventory.getStackInSlot(0).getCount() == 64, "Start with 64 items in one slot");
+            distribute.renderTooltip(screen, event.getGuiGraphics(), distribute.getX() + 6, distribute.getY() + 6);
+            capture(event, "melting-distribution-before");
+            click(screen, distribute.getX() + 6, distribute.getY() + 6);
+            slotPositionClicks++;
+            frames = 0;
+        } else if (inventory.getStackInSlot(0).getCount() < 64) {
+            for (int slot = 0; slot < count; slot++) {
+                var stack = inventory.getStackInSlot(slot);
+                int expected = 64 / count + (slot < 64 % count ? 1 : 0);
+                check(stack.is(Items.RAW_IRON) && stack.getCount() == expected, "The server syncs the balanced counts");
+            }
+            check(inventory.getStackInSlot(inventory.getSlots() - 1).getCount() == 7, "Outside stack stays intact");
+            capture(event, "melting-distribution-after");
+            SophisticatedSmeltery.LOGGER.info("MELTING DISTRIBUTION UI PASSED: 64 raw iron, one click, {} balanced slots", count);
+            stage = 9;
+            Minecraft.getInstance().stop();
+        }
     }
 
     private static boolean verifySlotPosition(ScreenEvent.Render.Post event, StorageScreenBase<?> screen,

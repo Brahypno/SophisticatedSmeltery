@@ -20,7 +20,10 @@ import net.p3pp3rf1y.sophisticatedbackpacks.init.ModBlocks;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackBlockEntity;
 import net.p3pp3rf1y.sophisticatedbackpacks.backpack.BackpackItem;
 import net.p3pp3rf1y.sophisticatedbackpacks.api.CapabilityBackpackWrapper;
+import net.p3pp3rf1y.sophisticatedcore.settings.memory.MemorySettingsCategory;
+import net.p3pp3rf1y.sophisticatedcore.settings.nosort.NoSortSettingsCategory;
 import org.brahypno.sophisticated_smeltery.furnace.ControllerBinding;
+import org.brahypno.sophisticated_smeltery.furnace.MeltingInputDistribution;
 import org.brahypno.sophisticated_smeltery.furnace.StorageSlotTransfer;
 import org.brahypno.sophisticated_smeltery.upgrade.MeltingUpgradeItem;
 import org.brahypno.sophisticated_smeltery.upgrade.MeltingUpgradeWrapper;
@@ -281,6 +284,57 @@ public final class UpgradeGameTests {
         helper.assertTrue(wrapper.isMeltingSlot(0) && !wrapper.isMeltingSlot(last)
                         && wrapper.getFurnace().melting().getStackInSlot(0).is(Items.IRON_INGOT),
                 "Clicking again rebinds the original front slot");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID)
+    public static void distributionBalancesOnlyTheActiveMeltingRange(GameTestHelper helper) {
+        var storage = backpack();
+        var wrapper = melting(storage);
+        var inventory = storage.getInventoryHandler();
+        wrapper.getComponents().setStackInSlot(0, new ItemStack(TinkerSmeltery.searedBricks, 32));
+        wrapper.toggleMeltingSlotPosition();
+        int count = wrapper.getMeltingSlotCount();
+        int first = wrapper.getFirstMeltingSlot();
+        helper.assertTrue(count >= 4 && count < 64 && first > 0, "Exercise an end range with several slots");
+        inventory.setStackInSlot(0, new ItemStack(Items.GOLD_INGOT, 7));
+        inventory.setStackInSlot(first, new ItemStack(Items.IRON_INGOT, 64));
+        var player = helper.makeMockPlayer();
+        MeltingInputDistribution.distribute(storage, player, first, count);
+        MeltingInputDistribution.distribute(storage, player, first, count);
+        for (int offset = 0; offset < count; offset++) {
+            int expected = 64 / count + (offset < 64 % count ? 1 : 0);
+            var stack = inventory.getStackInSlot(first + offset);
+            helper.assertTrue(stack.is(Items.IRON_INGOT) && stack.getCount() == expected, "Keep a repeatable, balanced result");
+        }
+        helper.assertTrue(inventory.getStackInSlot(0).getCount() == 7, "Leave the rest of the inventory alone");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID)
+    public static void distributionKeepsTagsAndReservedSlots(GameTestHelper helper) {
+        var storage = backpack();
+        var inventory = storage.getInventoryHandler();
+        var tagged = new ItemStack(Items.RAW_IRON, 4);
+        tagged.getOrCreateTag().putString("test", "different");
+        inventory.setStackInSlot(0, new ItemStack(Items.RAW_IRON, 8));
+        inventory.setStackInSlot(1, tagged);
+        inventory.setStackInSlot(3, new ItemStack(Items.RAW_GOLD, 7));
+        var settings = storage.getSettingsHandler();
+        settings.getTypeCategory(MemorySettingsCategory.class).setFilter(2, new ItemStack(Items.RAW_IRON));
+        settings.getTypeCategory(NoSortSettingsCategory.class).selectSlot(3);
+        MeltingInputDistribution.distribute(storage, helper.makeMockPlayer(), 0, 8);
+        int taggedCount = 0;
+        int plainCount = 0;
+        for (int slot = 0; slot < 8; slot++) {
+            var stack = inventory.getStackInSlot(slot);
+            if (!stack.is(Items.RAW_IRON)) continue;
+            if (stack.hasTag()) taggedCount += stack.getCount();
+            else plainCount += stack.getCount();
+        }
+        helper.assertTrue(taggedCount == 4 && plainCount == 8, "Keep separately tagged counts");
+        helper.assertTrue(inventory.getStackInSlot(2).isEmpty() && inventory.getStackInSlot(3).getCount() == 7,
+                "Leave memory and no-sort slots alone");
         helper.succeed();
     }
 

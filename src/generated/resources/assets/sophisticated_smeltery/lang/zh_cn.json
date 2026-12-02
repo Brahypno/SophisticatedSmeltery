@@ -35,6 +35,7 @@
   "gui.sophisticated_smeltery.cast_table": "浇筑台",
   "gui.sophisticated_smeltery.cast_waiting": "等待足够的流体",
   "gui.sophisticated_smeltery.casting": "焦黑浇筑",
+  "gui.sophisticated_smeltery.distribute_melting_inputs": "均分熔炼物品",
   "gui.sophisticated_smeltery.empty": "空",
   "gui.sophisticated_smeltery.fluid": "%s / %s mB",
   "gui.sophisticated_smeltery.fuel_tank": "匠魂燃料储罐",

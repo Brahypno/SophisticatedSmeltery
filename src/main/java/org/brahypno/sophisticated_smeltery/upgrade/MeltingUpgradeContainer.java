@@ -6,8 +6,10 @@ import net.minecraft.world.item.ItemStack;
 import slimeknights.mantle.fluid.FluidTransferHelper;
 import slimeknights.mantle.fluid.transfer.IFluidContainerTransfer.TransferDirection;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.SlotSuppliedHandler;
+import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerType;
+import org.brahypno.sophisticated_smeltery.furnace.MeltingInputDistribution;
 
 public final class MeltingUpgradeContainer extends UpgradeContainerBase<MeltingUpgradeWrapper, MeltingUpgradeContainer> {
     public MeltingUpgradeContainer(Player player, int id, MeltingUpgradeWrapper wrapper,
@@ -67,6 +69,13 @@ public final class MeltingUpgradeContainer extends UpgradeContainerBase<MeltingU
         switch (data.getString("action")) {
             case "heating" -> upgradeWrapper.setHeating(!upgradeWrapper.isHeating());
             case "meltingSlotPosition" -> upgradeWrapper.toggleMeltingSlotPosition();
+            case "distributeMeltingInputs" -> {
+                if (!player.level().isClientSide && player.containerMenu instanceof StorageContainerMenuBase<?> menu
+                        && menu.getUpgradeContainers().get(getUpgradeContainerId()) == this && menu.stillValid(player)) {
+                    MeltingInputDistribution.distribute(upgradeWrapper.getStorage(), player,
+                            upgradeWrapper.getFirstMeltingSlot(), upgradeWrapper.getMeltingSlotCount());
+                }
+            }
             case "bucketMode" -> upgradeWrapper.cycleTransferDirection();
             case "transmuteMode" -> upgradeWrapper.cycleTransmuteMode();
             case "transmuteAlloying" -> upgradeWrapper.toggleTransmuteAlloying();

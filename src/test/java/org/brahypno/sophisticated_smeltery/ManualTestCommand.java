@@ -263,9 +263,14 @@ public final class ManualTestCommand {
             castingWrapper.casting().inventory().setStackInSlot(0, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
                     .get(new net.minecraft.resources.ResourceLocation("tconstruct", "ingot_cast"))));
         }
-        storage.getInventoryHandler().setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 3));
-        storage.getInventoryHandler().setStackInSlot(1, new ItemStack(Items.RAW_IRON, 3));
-        storage.getInventoryHandler().setStackInSlot(2, new ItemStack(Items.GOLD_INGOT, 3));
+        if (Boolean.getBoolean("sophisticatedsmeltery.meltingDistributionSmoke")) {
+            storage.getInventoryHandler().setStackInSlot(0, new ItemStack(Items.RAW_IRON, 64));
+            storage.getInventoryHandler().setStackInSlot(storage.getInventoryHandler().getSlots() - 1, new ItemStack(Items.GOLD_INGOT, 7));
+        } else {
+            storage.getInventoryHandler().setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 3));
+            storage.getInventoryHandler().setStackInSlot(1, new ItemStack(Items.RAW_IRON, 3));
+            storage.getInventoryHandler().setStackInSlot(2, new ItemStack(Items.GOLD_INGOT, 3));
+        }
         if (Boolean.getBoolean("sophisticatedsmeltery.mobMeltingSmoke")) {
             storage.getUpgradeHandler().setStackInSlot(2, new ItemStack(ModItems.ADVANCED_MOB_CATCHER_UPGRADE.get()));
             storage.getInventoryHandler().setStackInSlot(0, ItemStack.EMPTY);

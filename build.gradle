@@ -165,11 +165,15 @@ minecraft {
                     "${mod_id}" { source sourceSets.test }
                 }
             }
-            if (project.hasProperty('heatingSwitchSmoke') || project.hasProperty('meltingSlotPositionSmoke') || project.hasProperty('meltingInteractionSmoke') || project.hasProperty('castingUpgradeSmoke') || project.hasProperty('castingExpansionSmoke') || project.hasProperty('mobMeltingSmoke') || project.hasProperty('mobMeltingReloadSmoke') || project.hasProperty('transmuteControlsSmoke')) {
+            if (project.hasProperty('heatingSwitchSmoke') || project.hasProperty('meltingSlotPositionSmoke') || project.hasProperty('meltingDistributionSmoke') || project.hasProperty('meltingInteractionSmoke') || project.hasProperty('castingUpgradeSmoke') || project.hasProperty('castingExpansionSmoke') || project.hasProperty('mobMeltingSmoke') || project.hasProperty('mobMeltingReloadSmoke') || project.hasProperty('transmuteControlsSmoke')) {
                 property 'sophisticatedsmeltery.heatingSwitchSmoke', 'true'
                 if (project.hasProperty('meltingSlotPositionSmoke')) property 'sophisticatedsmeltery.meltingSlotPositionSmoke', 'true'
                 if (project.hasProperty('foundryLayoutSmoke')) property 'sophisticatedsmeltery.foundryLayoutSmoke', 'true'
                 workingDirectory project.file('build/heating-switch-run')
+                if (project.hasProperty('meltingDistributionSmoke')) {
+                    property 'sophisticatedsmeltery.meltingDistributionSmoke', 'true'
+                    workingDirectory project.file('build/melting-distribution/client')
+                }
                 if (project.hasProperty('transmuteControlsSmoke')) {
                     property 'sophisticatedsmeltery.transmuteControlsSmoke', 'true'
                     workingDirectory project.file('build/transmute-controls-run')

@@ -35,6 +35,7 @@
   "gui.sophisticated_smeltery.cast_table": "Casting table",
   "gui.sophisticated_smeltery.cast_waiting": "Waiting for enough fluid",
   "gui.sophisticated_smeltery.casting": "Seared Casting",
+  "gui.sophisticated_smeltery.distribute_melting_inputs": "Distribute Melting Inputs",
   "gui.sophisticated_smeltery.empty": "Empty",
   "gui.sophisticated_smeltery.fluid": "%s / %s mB",
   "gui.sophisticated_smeltery.fuel_tank": "Tinkers Fuel Tank",

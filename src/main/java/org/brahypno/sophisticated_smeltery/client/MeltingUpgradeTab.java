@@ -11,6 +11,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
+import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.Button;
+import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ButtonDefinition;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ButtonDefinitions;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.Label;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ToggleButton;
@@ -28,6 +30,7 @@ public final class MeltingUpgradeTab extends UpgradeSettingsTab<MeltingUpgradeCo
     private static final int TAB_WIDTH = 138;
     private static final int TITLE_X = 20;
     private static final int POSITION_BUTTON_X = TAB_WIDTH - Dimension.SQUARE_12.width() - 6;
+    private static final int DISTRIBUTE_BUTTON_X = POSITION_BUTTON_X - Dimension.SQUARE_12.width() - 2;
     private static final int FUEL_X = 115;
     private static final int FIRE_Y = 25;
     private static final int FUEL_TANK_OFFSET = 16;
@@ -49,8 +52,9 @@ public final class MeltingUpgradeTab extends UpgradeSettingsTab<MeltingUpgradeCo
             return;
         }
         Component title = container.getUpgradeWrapper().getFurnace().controller().getDisplayName();
-        furnaceTitle = addHideableChildWithoutSizing(new Label(new Position(x + TITLE_X, y + 8), title, () -> POSITION_BUTTON_X - TITLE_X - 5));
+        furnaceTitle = addHideableChildWithoutSizing(new Label(new Position(x + TITLE_X, y + 8), title, () -> DISTRIBUTE_BUTTON_X - TITLE_X - 3));
         addHideableChild(new SlotPositionButton(new Position(x + POSITION_BUTTON_X, y + 6), container));
+        addHideableChild(new DistributeButton(new Position(x + DISTRIBUTE_BUTTON_X, y + 6), container));
         addHideableChild(new NativeTank(new Position(x + 5, y + 24)));
         addHideableChild(new NativeFuel(new Position(x + FUEL_X, y + FIRE_Y)));
         addHideableChild(new BucketTransferModeButton(new Position(x + 65 + BucketTransferModeButton.MODE_BUTTON_OFFSET, y + 138),
@@ -77,6 +81,26 @@ public final class MeltingUpgradeTab extends UpgradeSettingsTab<MeltingUpgradeCo
     }
 
     static Component text(String key, Object... args) { return Component.translatable("gui.sophisticated_smeltery." + key, args); }
+
+    private static final class DistributeButton extends Button {
+        private DistributeButton(Position position, MeltingUpgradeContainer container) {
+            super(position, new ButtonDefinition(Dimension.SQUARE_12, GuiHelper.SMALL_BUTTON_BACKGROUND,
+                    GuiHelper.SMALL_BUTTON_HOVERED_BACKGROUND, null, text("distribute_melting_inputs")),
+                    button -> container.action("distributeMeltingInputs"));
+        }
+
+        @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
+            return button == 0 && super.mouseClicked(mouseX, mouseY, button);
+        }
+
+        @Override protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+            for (int column = 0; column < 3; column++) {
+                int left = x + 2 + 3 * column;
+                graphics.fill(left, y + 4, left + 2, y + 8, 0xff404040);
+                graphics.fill(left, y + 4, left + 2, y + 7, 0xffeeeeee);
+            }
+        }
+    }
 
     private static final class SlotPositionButton extends ToggleButton<Boolean> {
         private SlotPositionButton(Position position, MeltingUpgradeContainer container) {
