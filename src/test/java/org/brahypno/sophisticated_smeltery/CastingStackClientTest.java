@@ -32,21 +32,29 @@ import net.minecraftforge.fluids.capability.IFluidHandler.FluidAction;
 import net.minecraftforge.fluids.capability.templates.FluidTank;
 import net.minecraftforge.fml.common.Mod;
 import net.p3pp3rf1y.sophisticatedbackpacks.api.CapabilityBackpackWrapper;
+import net.p3pp3rf1y.sophisticatedbackpacks.backpack.wrapper.IBackpackWrapper;
 import net.p3pp3rf1y.sophisticatedbackpacks.init.ModItems;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
+import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.WidgetBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import org.brahypno.sophisticated_smeltery.client.CastingUpgradeTab;
+import org.brahypno.sophisticated_smeltery.furnace.ControllerBinding;
 import org.brahypno.sophisticated_smeltery.upgrade.CastingUpgradeContainer;
 import org.brahypno.sophisticated_smeltery.upgrade.CastingUpgradeWrapper;
+import org.brahypno.sophisticated_smeltery.upgrade.MeltingUpgradeContainer;
+import org.brahypno.sophisticated_smeltery.upgrade.MeltingUpgradeWrapper;
 import org.lwjgl.glfw.GLFW;
 import slimeknights.tconstruct.fluids.TinkerFluids;
 import slimeknights.tconstruct.library.recipe.FluidValues;
+import slimeknights.tconstruct.smeltery.TinkerSmeltery;
 
 @Mod.EventBusSubscriber(modid = SophisticatedSmeltery.MODID, value = Dist.CLIENT)
 public final class CastingStackClientTest {
     private enum Stage { TITLE, FIXTURE, BEFORE_SAVE, SAVE, RELOAD, OPEN, LOADED, RIGHT_TAKE,
-        LEFT_TAKE, DEPOSIT, SWAP, QUICK_MOVE, WITHDRAW_FROM_STORAGE, WITHDRAW_LAST, SERVER_CHECK, DONE }
-    private static final boolean ENABLED = Boolean.getBoolean("sophisticatedsmeltery.castingStackSmoke");
+        LEFT_TAKE, DEPOSIT, SWAP, QUICK_MOVE, WITHDRAW_FROM_STORAGE, WITHDRAW_LAST, SERVER_CHECK, BACKFLOW_RESUMED, DONE }
+    private static final boolean BACKFLOW = Boolean.getBoolean("sophisticatedsmeltery.castingBackflowSmoke");
+    private static final boolean ENABLED = BACKFLOW || Boolean.getBoolean("sophisticatedsmeltery.castingStackSmoke");
+    private static final int BACKFLOW_INGOTS = 5;
     private static Stage stage = Stage.TITLE;
     private static int ticks;
     private static String world;
@@ -67,10 +75,10 @@ public final class CastingStackClientTest {
         if (stage == Stage.TITLE && mc.screen instanceof TitleScreen && mc.getOverlay() == null) {
             mc.options.guiScale().set(2);
             GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 1280, 900);
-            world = "casting-stack-" + System.currentTimeMillis();
+            world = (BACKFLOW ? "casting-backflow-" : "casting-stack-") + System.currentTimeMillis();
             advance(Stage.FIXTURE);
             mc.createWorldOpenFlows().createFreshLevel(world,
-                    new LevelSettings("Casting stack test", GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
+                    new LevelSettings(BACKFLOW ? "Casting backflow test" : "Casting stack test", GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
                             new GameRules(), WorldDataConfiguration.DEFAULT),
                     new WorldOptions(42L, false, false),
                     access -> access.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT).value().createWorldDimensions());
@@ -96,9 +104,18 @@ public final class CastingStackClientTest {
     }
 
     private static void giveCastingBackpack(ServerPlayer player) {
-        ItemStack backpack = new ItemStack(ModItems.NETHERITE_BACKPACK.get());
+        ItemStack backpack = new ItemStack(BACKFLOW ? ModItems.GOLD_BACKPACK.get() : ModItems.NETHERITE_BACKPACK.get());
         var storage = backpack.getCapability(CapabilityBackpackWrapper.getCapabilityInstance()).orElseThrow(IllegalStateException::new);
         storage.getInventoryHandler();
+        if (BACKFLOW) prepareBackflow(storage);
+        else prepareStack(player, storage);
+        player.getInventory().selected = 0;
+        player.getInventory().setItem(0, backpack);
+        player.inventoryMenu.broadcastChanges();
+        backpack.getItem().use(player.level(), player, InteractionHand.MAIN_HAND);
+    }
+
+    private static void prepareStack(ServerPlayer player, IBackpackWrapper storage) {
         var upgrades = storage.getUpgradeHandler();
         var castingUpgrade = new ItemStack(SophisticatedSmeltery.ADVANCED_SCORCHED_CASTING_UPGRADE.get());
         var stackUpgrade = new ItemStack(ModItems.STACK_UPGRADE_TIER_2.get());
@@ -115,10 +132,30 @@ public final class CastingStackClientTest {
             for (int tick = 0; tick < cooling; tick++) casting.tick(player.level());
         }
         check(ingots(casting.inventory().getStackInSlot(1)) == 256 && source.isEmpty(), "Cast 256 ingots and empty the source");
-        player.getInventory().selected = 0;
-        player.getInventory().setItem(0, backpack);
-        player.inventoryMenu.broadcastChanges();
-        backpack.getItem().use(player.level(), player, InteractionHand.MAIN_HAND);
+    }
+
+    private static void prepareBackflow(IBackpackWrapper storage) {
+        var upgrades = storage.getUpgradeHandler();
+        ItemStack bound = ControllerBinding.bind(new ItemStack(SophisticatedSmeltery.MELTING_UPGRADE.get()),
+                new ItemStack(TinkerSmeltery.smelteryController));
+        ItemStack caster = new ItemStack(SophisticatedSmeltery.ADVANCED_SCORCHED_CASTING_UPGRADE.get());
+        check(upgrades.insertItem(0, bound, false).isEmpty() && upgrades.insertItem(1, caster, false).isEmpty(),
+                "Install melting and casting in the test backpack");
+        var melting = (MeltingUpgradeWrapper)upgrades.getSlotWrappers().get(0);
+        melting.setHeating(false);
+        melting.getComponents().setStackInSlot(0, new ItemStack(TinkerSmeltery.searedBricks, 32));
+        var host = storage.getInventoryHandler();
+        int count = melting.getMeltingSlotCount();
+        check(count > 0 && count < host.getSlots(), "The test backpack has both melting and ordinary slots");
+        for (int slot = count; slot < host.getSlots(); slot++) host.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, 64));
+        int amount = BACKFLOW_INGOTS * FluidValues.INGOT;
+        check(melting.getTank().fill(new FluidStack(TinkerFluids.moltenIron.get(), amount), FluidAction.EXECUTE) == amount,
+                "Fill the actual furnace with enough molten iron");
+        melting.persist();
+        var casting = (CastingUpgradeWrapper)upgrades.getSlotWrappers().get(1);
+        casting.casting().inventory().setStackInSlot(0, new ItemStack(BuiltInRegistries.ITEM.get(new ResourceLocation("tconstruct", "ingot_cast"))));
+        casting.setOutputToStorage(true);
+        casting.setAutomatic(true);
     }
 
     @SubscribeEvent public static void render(ScreenEvent.Render.Post event) {
@@ -132,6 +169,10 @@ public final class CastingStackClientTest {
                     .map(CastingUpgradeTab.class::cast).findFirst().orElseThrow();
             click(screen, tab.getX() + 8, tab.getY() + 12, 0);
             ticks = 0;
+            return;
+        }
+        if (BACKFLOW) {
+            verifyBackflow(event, screen, casting);
             return;
         }
         Slot output = casting.getSlots().get(1);
@@ -207,6 +248,42 @@ public final class CastingStackClientTest {
                 mc.stop();
             }
             default -> { }
+        }
+    }
+
+    private static void verifyBackflow(ScreenEvent.Render.Post event, StorageScreenBase<?> screen, CastingUpgradeContainer casting) {
+        var mc = Minecraft.getInstance();
+        var menu = screen.getMenu();
+        var melting = ((MeltingUpgradeContainer)menu.getUpgradeContainers().get(0)).getUpgradeWrapper();
+        int firstOrdinary = melting.getMeltingSlotCount();
+        check(menu.slots.subList(0, firstOrdinary).stream().noneMatch(Slot::hasItem), "Empty melting slots never receive cast ingots");
+        var wrapper = casting.getUpgradeWrapper();
+        check(wrapper.isOutputToStorage() && wrapper.isAutomatic(), "Casting and its storage output are both automatic");
+        Slot output = casting.getSlots().get(1);
+        Slot ordinary = menu.getSlot(firstOrdinary);
+        if (stage == Stage.BEFORE_SAVE) {
+            if (ingots(output.getItem()) < BACKFLOW_INGOTS || wrapper.casting().hasFluid()) return;
+            check(ingots(output.getItem()) == BACKFLOW_INGOTS && melting.getTank().getContained() == 0,
+                    "Completed ingots wait in the output slot");
+            check(menu.slots.subList(firstOrdinary, menu.getNumberOfStorageInventorySlots()).stream()
+                    .allMatch(slot -> slot.getItem().is(Items.COBBLESTONE) && slot.getItem().getCount() == 64), "Every ordinary slot is full");
+            var tab = screen.getUpgradeSettingsControl().children().stream().filter(CastingUpgradeTab.class::isInstance)
+                    .map(CastingUpgradeTab.class::cast).findFirst().orElseThrow();
+            int x = tab.getX() + 109;
+            int y = tab.getY() + 101;
+            tab.children().stream().filter(WidgetBase.class::isInstance).map(WidgetBase.class::cast)
+                    .filter(child -> child.isMouseOver(x, y)).findFirst().orElseThrow()
+                    .renderTooltip(screen, event.getGuiGraphics(), x, y);
+            capture(event, "casting-backflow-blocked");
+            mc.gameMode.handleInventoryMouseClick(menu.containerId, ordinary.index, 0, ClickType.QUICK_MOVE, mc.player);
+            advance(Stage.BACKFLOW_RESUMED);
+        } else if (stage == Stage.BACKFLOW_RESUMED && !output.hasItem()) {
+            check(ingots(ordinary.getItem()) == BACKFLOW_INGOTS, "All waiting ingots move to the freed ordinary slot");
+            capture(event, "casting-backflow-resumed");
+            SophisticatedSmeltery.LOGGER.info("CASTING BACKFLOW UI PASSED: ordinary slots full, melting slots empty, five ingots retained and delivered when an ordinary slot opened");
+            advance(Stage.DONE);
+            mc.player.closeContainer();
+            mc.stop();
         }
     }
 

@@ -158,6 +158,7 @@ public final class StorageCompatibilityGameTests {
         var block = place(helper, pos, ModBlocks.NETHERITE_CHEST.get());
         var storage = block.getStorageWrapper();
         var furnace = install(storage);
+        furnace.getComponents().setStackInSlot(0, new ItemStack(TinkerSmeltery.searedBricks, 4));
         var upgrades = storage.getUpgradeHandler();
         helper.assertTrue(upgrades.insertItem(1, new ItemStack(SophisticatedSmeltery.STORAGE_SCORCHED_CASTING_UPGRADE.get()), false).isEmpty()
                 && upgrades.insertItem(2, new ItemStack(ModItems.STACK_UPGRADE_TIER_4.get()), false).isEmpty(),
@@ -189,12 +190,15 @@ public final class StorageCompatibilityGameTests {
                 && inventory.getStackInSlot(1).getCount() == capacity, "Block NBT preserves the full upgraded output");
 
         var host = storage.getInventoryHandler();
-        for (int slot = 1; slot < host.getSlots(); slot++) host.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, capacity));
-        host.setStackInSlot(0, new ItemStack(Items.IRON_INGOT, capacity - 17));
+        int ordinarySlot = furnace(storage).getMeltingSlotCount();
+        helper.assertTrue(ordinarySlot > 0 && ordinarySlot < host.getSlots(), "Fixture has melting and ordinary slots");
+        for (int slot = ordinarySlot + 1; slot < host.getSlots(); slot++) host.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, capacity));
+        host.setStackInSlot(ordinarySlot, new ItemStack(Items.IRON_INGOT, capacity - 17));
         casting.setOutputToStorage(true);
         casting.tick(null, helper.getLevel(), restored.getBlockPos());
-        helper.assertTrue(host.getStackInSlot(0).getCount() == capacity && inventory.getStackInSlot(1).getCount() == capacity - 17,
-                "Automatic export keeps the exact remainder when the host fills up");
+        helper.assertTrue(host.getStackInSlot(ordinarySlot).getCount() == capacity && host.getStackInSlot(0).isEmpty()
+                        && inventory.getStackInSlot(1).getCount() == capacity - 17,
+                "Automatic export keeps the exact remainder when ordinary slots fill up");
         helper.succeed();
     }
 

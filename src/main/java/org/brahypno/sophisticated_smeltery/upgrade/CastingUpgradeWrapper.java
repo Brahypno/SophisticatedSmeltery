@@ -180,7 +180,7 @@ public final class CastingUpgradeWrapper extends UpgradeWrapperBase<CastingUpgra
         if (original.isEmpty()) return;
         var melting = controller().orElse(null);
         int meltingSlots = melting == null ? 0 : melting.getMeltingSlotCount();
-        ItemStack remaining = StorageSlotTransfer.insert(storageWrapper, original.copy(),
+        ItemStack remaining = StorageSlotTransfer.insertOutsideMelting(storageWrapper, original.copy(),
                 meltingSlots, melting != null && melting.areMeltingSlotsAtEnd());
         if (remaining.getCount() != original.getCount()) casting.setOutputRemainder(outputSlot, remaining);
     }

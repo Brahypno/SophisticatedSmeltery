@@ -137,9 +137,10 @@ minecraft {
             }
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             property 'forge.enabledGameTestNamespaces', mod_id
-            if (project.hasProperty('castingStackSmoke')) {
-                property 'sophisticatedsmeltery.castingStackSmoke', 'true'
-                workingDirectory project.file('build/casting-stack/client')
+            if (project.hasProperty('castingStackSmoke') || project.hasProperty('castingBackflowSmoke')) {
+                boolean backflow = project.hasProperty('castingBackflowSmoke')
+                property(backflow ? 'sophisticatedsmeltery.castingBackflowSmoke' : 'sophisticatedsmeltery.castingStackSmoke', 'true')
+                workingDirectory project.file(backflow ? 'build/casting-backflow/client' : 'build/casting-stack/client')
                 mods { "${mod_id}" { source sourceSets.test } }
             }
             if (project.hasProperty('clientSmokeTest') || project.hasProperty('bucketControlSmoke') || project.hasProperty('heatBarSmoke') || project.hasProperty('wideSlotsSmoke') || project.hasProperty('backpackControllerSmoke')) {

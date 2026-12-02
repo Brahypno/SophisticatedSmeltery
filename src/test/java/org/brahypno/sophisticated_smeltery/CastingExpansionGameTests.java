@@ -189,32 +189,43 @@ public final class CastingExpansionGameTests {
 
     @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID)
     public static void outputDeliveryHandlesFullStorageAndDynamicResults(GameTestHelper helper) {
-        var storage = storage(false, 270);
-        addFurnace(storage, 0);
-        var casting = casting(storage);
-        casting.casting().inventory().setStackInSlot(0, cast("ingot_cast"));
-        casting.setOutputToStorage(true);
-        int count = furnace(storage).getMeltingSlotCount();
-        helper.assertTrue(count > 0 && count < storage.getInventoryHandler().getSlots(), "Fixture has both melting and ordinary slots");
-        storage.getInventoryHandler().setStackInSlot(0, new ItemStack(Items.IRON_INGOT));
-        casting.pour(helper.getLevel());
-        tick(helper, casting, 60);
-        helper.assertTrue(storage.getInventoryHandler().getStackInSlot(0).getCount() == 1
-                && storage.getInventoryHandler().getStackInSlot(count).is(Items.IRON_INGOT), "Empty ordinary space wins over a matching melting stack");
-        for (int slot = count; slot < storage.getInventoryHandler().getSlots(); slot++)
-            storage.getInventoryHandler().setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, 64));
-        casting.pour(helper.getLevel());
-        tick(helper, casting, 60);
-        helper.assertTrue(storage.getInventoryHandler().getStackInSlot(0).getCount() == 2, "Use melting slots as fallback when ordinary slots cannot accept output");
-        for (int slot = 0; slot < storage.getInventoryHandler().getSlots(); slot++)
-            storage.getInventoryHandler().setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, 64));
-        casting.pour(helper.getLevel());
-        tick(helper, casting, 60);
-        helper.assertTrue(casting.casting().inventory().getStackInSlot(1).is(Items.IRON_INGOT), "A full backpack retains the paid result");
-        storage.getInventoryHandler().setStackInSlot(0, ItemStack.EMPTY);
-        tick(helper, casting, 1);
-        helper.assertTrue(storage.getInventoryHandler().getStackInSlot(0).is(Items.IRON_INGOT)
-                && casting.casting().inventory().getStackInSlot(1).isEmpty(), "Waiting output enters newly freed space exactly once");
+        for (boolean meltingAtEnd : new boolean[]{false, true}) {
+            var storage = storage(false, 270);
+            addFurnace(storage, 0);
+            var melting = furnace(storage);
+            if (meltingAtEnd) melting.toggleMeltingSlotPosition();
+            var host = storage.getInventoryHandler();
+            var casting = casting(storage);
+            var output = casting.casting().inventory();
+            output.setStackInSlot(0, cast("ingot_cast"));
+            casting.setOutputToStorage(true);
+            int count = melting.getMeltingSlotCount();
+            helper.assertTrue(count > 1 && count < host.getSlots(), "Fixture has both melting and ordinary slots");
+            int meltingSlot = melting.getFirstMeltingSlot();
+            int ordinarySlot = meltingAtEnd ? 0 : count;
+            host.setStackInSlot(meltingSlot, new ItemStack(Items.IRON_INGOT));
+            casting.pour(helper.getLevel());
+            tick(helper, casting, 60);
+            helper.assertTrue(host.getStackInSlot(meltingSlot).getCount() == 1
+                    && host.getStackInSlot(ordinarySlot).is(Items.IRON_INGOT), "Deliver to an ordinary slot even when a matching melting stack exists");
+
+            for (int slot = 0; slot < host.getSlots(); slot++) {
+                if (!melting.isMeltingSlot(slot)) host.setStackInSlot(slot, new ItemStack(Items.COBBLESTONE, 64));
+            }
+            for (int batch = 0; batch < 2; batch++) {
+                casting.pour(helper.getLevel());
+                tick(helper, casting, 60);
+            }
+            helper.assertTrue(host.getStackInSlot(meltingSlot).getCount() == 1 && host.getStackInSlot(meltingSlot + 1).isEmpty()
+                    && output.getStackInSlot(1).is(Items.IRON_INGOT) && output.getStackInSlot(1).getCount() == 2,
+                    "Keep both results in casting while ordinary slots are full, including with empty and matching melting slots");
+
+            host.setStackInSlot(ordinarySlot, ItemStack.EMPTY);
+            tick(helper, casting, 2);
+            helper.assertTrue(host.getStackInSlot(ordinarySlot).is(Items.IRON_INGOT) && host.getStackInSlot(ordinarySlot).getCount() == 2
+                    && host.getStackInSlot(meltingSlot).getCount() == 1 && output.getStackInSlot(1).isEmpty(),
+                    "Retry into newly available ordinary space and deliver each result once");
+        }
         for (boolean switched : new boolean[]{false, true}) {
             var dynamicStorage = storage(false, 0);
             tank(dynamicStorage).fill(new FluidStack(switched ? TinkerFluids.moltenGold.get() : TinkerFluids.moltenIron.get(), 90), FluidAction.EXECUTE, true);

@@ -52,15 +52,24 @@ public final class StorageSlotTransfer {
     }
 
     public static ItemStack insert(IStorageWrapper storage, ItemStack stack, int meltingSlots, boolean meltingAtEnd) {
+        return insert(storage, stack, meltingSlots, meltingAtEnd, true);
+    }
+
+    public static ItemStack insertOutsideMelting(IStorageWrapper storage, ItemStack stack, int meltingSlots, boolean meltingAtEnd) {
+        return insert(storage, stack, meltingSlots, meltingAtEnd, false);
+    }
+
+    private static ItemStack insert(IStorageWrapper storage, ItemStack stack, int meltingSlots, boolean meltingAtEnd, boolean allowMeltingFallback) {
         if (stack.isEmpty()) return stack;
         var inventory = storage.getInventoryHandler();
         int total = inventory.getSlots();
         int split = meltingAtEnd ? total - meltingSlots : meltingSlots;
+        int passes = allowMeltingFallback ? 2 : 1;
         // These callbacks may consume/transform input even in an unrelated occupied slot.
         // Keep their original per-slot invocation order when such an upgrade is installed.
         if (!storage.getUpgradeHandler().getWrappersThatImplementFromMainStorage(IInsertResponseUpgrade.class).isEmpty()) {
             ItemStack remaining = stack;
-            for (int pass = 0; pass < 2 && !remaining.isEmpty(); pass++) {
+            for (int pass = 0; pass < passes && !remaining.isEmpty(); pass++) {
                 boolean lowerSlots = (pass == 0) == meltingAtEnd;
                 int start = lowerSlots ? 0 : split;
                 int end = lowerSlots ? split : total;
@@ -76,7 +85,7 @@ public final class StorageSlotTransfer {
         // native transfer instead of retaining an iterator that the transfer invalidates.
         var empty = (NavigableSet<Integer>)index.sophisticatedsmeltery$getEmptySlots();
         ItemStack remaining = stack;
-        for (int pass = 0; pass < 2 && !remaining.isEmpty(); pass++) {
+        for (int pass = 0; pass < passes && !remaining.isEmpty(); pass++) {
             boolean lowerSlots = (pass == 0) == meltingAtEnd;
             int start = lowerSlots ? 0 : split;
             int end = lowerSlots ? split : total;

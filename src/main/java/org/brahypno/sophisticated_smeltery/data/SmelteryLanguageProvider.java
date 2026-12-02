@@ -121,9 +121,9 @@ final class SmelteryLanguageProvider extends LanguageProvider {
         add("gui.sophisticated_smeltery.cast_no_controller", "Install a melting controller or tank upgrade to pour or return fluid.");
         add("gui.sophisticated_smeltery.cast_enabled", "Casting: ON");
         add("gui.sophisticated_smeltery.cast_disabled", "Casting: OFF (existing casts keep cooling)");
-        add("gui.sophisticated_smeltery.cast_output_storage", "Output: storage first");
+        add("gui.sophisticated_smeltery.cast_output_storage", "Output: non-melting slots");
         add("gui.sophisticated_smeltery.cast_output_slot", "Output: stack in slot");
-        add("gui.sophisticated_smeltery.cast_output_hint", "Storage prefers non-melting slots. The output slot stacks identical items and data, waiting when full.");
+        add("gui.sophisticated_smeltery.cast_output_hint", "Automatic delivery uses non-melting slots. Items that do not fit wait in the upgrade.");
         add("gui.sophisticated_smeltery.cast_lock_off", "Lock current cast");
         add("gui.sophisticated_smeltery.cast_lock_on", "Cast locked");
         add("gui.sophisticated_smeltery.cast_lock_hint", "Remembers this cast's item and data; refills it from storage after use. Click again to unlock.");
@@ -225,9 +225,9 @@ final class SmelteryLanguageProvider extends LanguageProvider {
         add("gui.sophisticated_smeltery.cast_no_controller", "安装熔炼控制器或储罐升级后，即可浇筑或退液。");
         add("gui.sophisticated_smeltery.cast_enabled", "浇筑：开");
         add("gui.sophisticated_smeltery.cast_disabled", "浇筑：关（已开始的冷却继续）");
-        add("gui.sophisticated_smeltery.cast_output_storage", "产物：优先包内");
+        add("gui.sophisticated_smeltery.cast_output_storage", "产物：非熔炼槽");
         add("gui.sophisticated_smeltery.cast_output_slot", "产物：输出槽堆积");
-        add("gui.sophisticated_smeltery.cast_output_hint", "包内优先使用非熔炼槽；输出槽仅堆积相同物品及数据，放不下时等待。");
+        add("gui.sophisticated_smeltery.cast_output_hint", "自动输出只使用非熔炼槽，放不下的产物留在升级中等待。");
         add("gui.sophisticated_smeltery.cast_lock_off", "锁定当前模具");
         add("gui.sophisticated_smeltery.cast_lock_on", "模具已锁定");
         add("gui.sophisticated_smeltery.cast_lock_hint", "记住模具的物品及数据；消耗后从背包自动补充。再次点击解除锁定。");
