@@ -53,7 +53,7 @@ public final class MobMeltingGameTests {
     private static int[] furnaces() { return ModList.get().isLoaded("esotericism_tinker") ? new int[]{0, 1, 2} : new int[]{0, 1}; }
 
     private static ItemStack transmuteItem(String name, int count) {
-        return new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("esotericism_tinker", name)), count);
+        return new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("esotericism_tinker", name)), count);
     }
 
     private static BackpackWrapper backpack(boolean foundry, boolean fuel) {
@@ -151,7 +151,7 @@ public final class MobMeltingGameTests {
             var manager = helper.getLevel().getRecipeManager();
             var original = new ArrayList<>(manager.getRecipes());
             try {
-                var serializer = ForgeRegistries.RECIPE_SERIALIZERS.getValue(new ResourceLocation("esotericism_tinker", "byproduct_entity_melting"));
+                var serializer = ForgeRegistries.RECIPE_SERIALIZERS.getValue(ResourceLocation.fromNamespaceAndPath("esotericism_tinker", "byproduct_entity_melting"));
                 var recipes = new ArrayList<>(original);
                 for (int priority : new int[]{1, 10}) {
                     var json = com.google.gson.JsonParser.parseString("{\"entity\":{\"type\":\"minecraft:cow\"},"

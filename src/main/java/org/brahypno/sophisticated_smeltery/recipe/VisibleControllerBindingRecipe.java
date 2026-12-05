@@ -40,9 +40,9 @@ public final class VisibleControllerBindingRecipe extends ShapelessRecipe {
 
     public static final class Serializer implements RecipeSerializer<VisibleControllerBindingRecipe> {
         @Override public VisibleControllerBindingRecipe fromJson(ResourceLocation id, JsonObject json) {
-            ResourceLocation item = new ResourceLocation(GsonHelper.getAsString(json, "controller"));
+            ResourceLocation item = ResourceLocation.parse(GsonHelper.getAsString(json, "controller"));
             if (!ForgeRegistries.ITEMS.containsKey(item)) throw new IllegalArgumentException("Unknown controller " + item);
-            ResourceLocation upgrade = new ResourceLocation(GsonHelper.getAsString(json, "upgrade"));
+            ResourceLocation upgrade = ResourceLocation.parse(GsonHelper.getAsString(json, "upgrade"));
             if (!ForgeRegistries.ITEMS.containsKey(upgrade)) throw new IllegalArgumentException("Unknown upgrade " + upgrade);
             return new VisibleControllerBindingRecipe(id, new ItemStack(ForgeRegistries.ITEMS.getValue(item)),
                     new ItemStack(ForgeRegistries.ITEMS.getValue(upgrade)));

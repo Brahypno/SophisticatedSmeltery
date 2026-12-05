@@ -158,7 +158,7 @@ public final class StorageCompatibilityClientTest {
                     continue;
                 }
                 List<Icon> icons = new ArrayList<>();
-                icons.add(new Icon(new ItemStack(BuiltInRegistries.ITEM.get(new ResourceLocation(host, "upgrade_base"))), "Native plate", host));
+                icons.add(new Icon(new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath(host, "upgrade_base"))), "Native plate", host));
                 icons.add(new Icon(stack(prefix + "melting_upgrade"), "Melting", host));
                 icons.add(new Icon(ControllerBinding.bind(stack(prefix + "melting_upgrade"), new ItemStack(TinkerSmeltery.smelteryController)), "Bound Smeltery", host));
                 for (String name : ITEMS) {
@@ -167,7 +167,7 @@ public final class StorageCompatibilityClientTest {
                 }
                 if (ModList.get().isLoaded("esotericism_tinker"))
                     icons.add(new Icon(ControllerBinding.bind(stack(prefix + "advanced_transmute_upgrade"),
-                            new ItemStack(BuiltInRegistries.ITEM.get(new ResourceLocation("esotericism_tinker", "transmute_controller")))), "Bound Adv Transmute", host));
+                            new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("esotericism_tinker", "transmute_controller")))), "Bound Adv Transmute", host));
                 families.add(icons);
             }
         }
@@ -176,11 +176,11 @@ public final class StorageCompatibilityClientTest {
             var quads = model.getQuads(null, null, RandomSource.create(0));
             if (quads.isEmpty() || quads.stream().anyMatch(quad -> quad.getSprite().contents().name().getPath().equals("missingno")))
                 throw new IllegalStateException("Missing icon geometry/texture: " + icon.stack);
-            var plate = new ResourceLocation(icon.host, "item/upgrade_base");
+            var plate = ResourceLocation.fromNamespaceAndPath(icon.host, "item/upgrade_base");
             if (quads.stream().noneMatch(quad -> quad.getSprite().contents().name().equals(plate)))
                 throw new IllegalStateException("Upgrade lost its fixed host plate: " + icon.stack);
             var name = BuiltInRegistries.ITEM.getKey(icon.stack.getItem()).getPath();
-            if ((name.contains("advanced_") || name.endsWith("tinkers_anvil_upgrade")) && quads.stream().noneMatch(quad -> quad.getSprite().contents().name().equals(new ResourceLocation(icon.host, "item/advanced_magnet_upgrade"))))
+            if ((name.contains("advanced_") || name.endsWith("tinkers_anvil_upgrade")) && quads.stream().noneMatch(quad -> quad.getSprite().contents().name().equals(ResourceLocation.fromNamespaceAndPath(icon.host, "item/advanced_magnet_upgrade"))))
                 throw new IllegalStateException("Wrong advanced frame for " + icon.stack);
             graphics.pose().pushPose();
             graphics.pose().translate(x, y, 0);

@@ -20,7 +20,7 @@ import slimeknights.tconstruct.library.utils.Util;
 
 /** The familiar upgrade sidebar with Tinkers' native four-by-four pattern picker. */
 public final class PartBuilderUpgradeTab extends UpgradeSettingsTab<PartBuilderUpgradeContainer> {
-    private static final ResourceLocation TEXTURE = new ResourceLocation("tconstruct", "textures/gui/part_builder.png");
+    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("tconstruct", "textures/gui/part_builder.png");
     private float scrollProgress;
 
     public PartBuilderUpgradeTab(PartBuilderUpgradeContainer container, Position position, StorageScreenBase<?> screen) {
@@ -60,7 +60,7 @@ public final class PartBuilderUpgradeTab extends UpgradeSettingsTab<PartBuilderU
         graphics.blit(TEXTURE, x + 8, y + 105, 7, 42, 18, 18);
         graphics.blit(TEXTURE, x + 32, y + 105, 28, 42, 18, 18);
         graphics.blit(TEXTURE, x + 88, y + 101, 143, 37, 26, 26);
-        graphics.blit(new ResourceLocation("minecraft", "textures/gui/container/crafting_table.png"), x + 60, y + 107, 89, 35, 22, 16);
+        graphics.blit(ResourceLocation.fromNamespaceAndPath("minecraft", "textures/gui/container/crafting_table.png"), x + 60, y + 107, 89, 35, 22, 16);
         var wrapper = getContainer().getUpgradeWrapper();
         var material = wrapper.getMaterial();
         var recipe = wrapper.selectedRecipe();

@@ -9,8 +9,8 @@ import slimeknights.tconstruct.tables.client.inventory.widget.BorderWidget;
 
 /** The same texture regions used by TinkerStationScreen and InfoPanelScreen. */
 final class TinkerStationGui {
-    static final ResourceLocation TINKER = new ResourceLocation("tconstruct", "textures/gui/tinker.png");
-    static final ResourceLocation PANEL = new ResourceLocation("tconstruct", "textures/gui/panel.png");
+    static final ResourceLocation TINKER = ResourceLocation.fromNamespaceAndPath("tconstruct", "textures/gui/tinker.png");
+    static final ResourceLocation PANEL = ResourceLocation.fromNamespaceAndPath("tconstruct", "textures/gui/panel.png");
     private static final ScalableElementScreen BACKGROUND = scalable(4, 4, 118, 75);
 
     private TinkerStationGui() {}

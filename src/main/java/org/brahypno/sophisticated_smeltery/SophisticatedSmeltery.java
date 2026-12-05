@@ -20,6 +20,7 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fml.config.ModConfig;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
@@ -64,8 +65,8 @@ public class SophisticatedSmeltery {
     public static final String MODID = "sophisticated_smeltery";
     public static final Logger LOGGER = LogUtils.getLogger();
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
-    public static final RegistryObject<MeltingUpgradeItem> ADVANCED_SMELTERY_UPGRADE = ITEMS.register("advanced_smeltery_upgrade", () -> new MeltingUpgradeItem(new ResourceLocation("tconstruct", "smeltery_controller")));
-    public static final RegistryObject<MeltingUpgradeItem> ADVANCED_FOUNDRY_UPGRADE = ITEMS.register("advanced_foundry_upgrade", () -> new MeltingUpgradeItem(new ResourceLocation("tconstruct", "foundry_controller")));
+    public static final RegistryObject<MeltingUpgradeItem> ADVANCED_SMELTERY_UPGRADE = ITEMS.register("advanced_smeltery_upgrade", () -> new MeltingUpgradeItem(ResourceLocation.fromNamespaceAndPath("tconstruct", "smeltery_controller")));
+    public static final RegistryObject<MeltingUpgradeItem> ADVANCED_FOUNDRY_UPGRADE = ITEMS.register("advanced_foundry_upgrade", () -> new MeltingUpgradeItem(ResourceLocation.fromNamespaceAndPath("tconstruct", "foundry_controller")));
     public static final RegistryObject<MeltingUpgradeItem> MELTING_UPGRADE = ITEMS.register("melting_upgrade", MeltingUpgradeItem::new);
     public static final RegistryObject<PartBuilderUpgradeItem> PART_BUILDER_UPGRADE = ITEMS.register("part_builder_upgrade", PartBuilderUpgradeItem::new);
     public static final RegistryObject<ModifierWorktableUpgradeItem> MODIFIER_WORKTABLE_UPGRADE = ITEMS.register("modifier_worktable_upgrade", ModifierWorktableUpgradeItem::new);
@@ -80,8 +81,8 @@ public class SophisticatedSmeltery {
     public static final RegistryObject<CastingUpgradeItem> SCORCHED_CASTING_UPGRADE = ITEMS.register("scorched_casting_upgrade", () -> new CastingUpgradeItem(false, true));
     public static final RegistryObject<CastingUpgradeItem> ADVANCED_SCORCHED_CASTING_UPGRADE = ITEMS.register("advanced_scorched_casting_upgrade", () -> new CastingUpgradeItem(true, true));
     public static final DeferredRegister<Item> STORAGE_ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
-    public static final RegistryObject<MeltingUpgradeItem> STORAGE_ADVANCED_SMELTERY_UPGRADE = STORAGE_ITEMS.register("storage_advanced_smeltery_upgrade", () -> new MeltingUpgradeItem(new ResourceLocation("tconstruct", "smeltery_controller")));
-    public static final RegistryObject<MeltingUpgradeItem> STORAGE_ADVANCED_FOUNDRY_UPGRADE = STORAGE_ITEMS.register("storage_advanced_foundry_upgrade", () -> new MeltingUpgradeItem(new ResourceLocation("tconstruct", "foundry_controller")));
+    public static final RegistryObject<MeltingUpgradeItem> STORAGE_ADVANCED_SMELTERY_UPGRADE = STORAGE_ITEMS.register("storage_advanced_smeltery_upgrade", () -> new MeltingUpgradeItem(ResourceLocation.fromNamespaceAndPath("tconstruct", "smeltery_controller")));
+    public static final RegistryObject<MeltingUpgradeItem> STORAGE_ADVANCED_FOUNDRY_UPGRADE = STORAGE_ITEMS.register("storage_advanced_foundry_upgrade", () -> new MeltingUpgradeItem(ResourceLocation.fromNamespaceAndPath("tconstruct", "foundry_controller")));
     public static final RegistryObject<MeltingUpgradeItem> STORAGE_MELTING_UPGRADE = STORAGE_ITEMS.register("storage_melting_upgrade", MeltingUpgradeItem::new);
     public static final RegistryObject<PartBuilderUpgradeItem> STORAGE_PART_BUILDER_UPGRADE = STORAGE_ITEMS.register("storage_part_builder_upgrade", PartBuilderUpgradeItem::new);
     public static final RegistryObject<ModifierWorktableUpgradeItem> STORAGE_MODIFIER_WORKTABLE_UPGRADE = STORAGE_ITEMS.register("storage_modifier_worktable_upgrade", ModifierWorktableUpgradeItem::new);
@@ -128,10 +129,16 @@ public class SophisticatedSmeltery {
     public static final UpgradeContainerType<ModifierWorktableUpgradeWrapper, ModifierWorktableUpgradeContainer> MODIFIER_WORKTABLE_CONTAINER =
             new UpgradeContainerType<>(ModifierWorktableUpgradeContainer::new);
 
+    // Older Forge 47 loaders require a no-argument mod constructor.
+    @SuppressWarnings("removal")
     public SophisticatedSmeltery() {
-        net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.CLIENT, ClientConfig.SPEC);
-        net.minecraftforge.fml.ModLoadingContext.get().registerConfig(net.minecraftforge.fml.config.ModConfig.Type.SERVER, ServerConfig.SPEC);
-        IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        this(FMLJavaModLoadingContext.get());
+    }
+
+    public SophisticatedSmeltery(FMLJavaModLoadingContext context) {
+        context.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
+        context.registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC);
+        IEventBus bus = context.getModEventBus();
         if (ModList.get().isLoaded("sophisticatedbackpacks")) ITEMS.register(bus);
         if (ModList.get().isLoaded("sophisticatedstorage")) STORAGE_ITEMS.register(bus);
         CREATIVE_TABS.register(bus);
@@ -175,7 +182,7 @@ public class SophisticatedSmeltery {
                 output.accept(new ItemStack(ForgeRegistries.ITEMS.getValue(id(prefix + name))));
             for (String type : List.of("smeltery", "foundry")) {
                 ItemStack advanced = new ItemStack(ForgeRegistries.ITEMS.getValue(id(prefix + "advanced_" + type + "_upgrade")));
-                output.accept(ControllerBinding.bind(advanced, new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("tconstruct", type + "_controller")))));
+                output.accept(ControllerBinding.bind(advanced, new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("tconstruct", type + "_controller")))));
             }
             addBoundFurnaces(output, melting.get(), prefix.isEmpty() ? ADVANCED_TRANSMUTE_UPGRADE : STORAGE_ADVANCED_TRANSMUTE_UPGRADE);
             for (String name : List.of("seared_casting_upgrade", "advanced_seared_casting_upgrade", "scorched_casting_upgrade", "advanced_scorched_casting_upgrade"))
@@ -187,7 +194,7 @@ public class SophisticatedSmeltery {
         ItemStack upgrade = new ItemStack(melting);
         output.accept(ControllerBinding.bind(upgrade, new ItemStack(TinkerSmeltery.smelteryController)));
         output.accept(ControllerBinding.bind(upgrade, new ItemStack(TinkerSmeltery.foundryController)));
-        ResourceLocation transmuteController = new ResourceLocation("esotericism_tinker", "transmute_controller");
+        ResourceLocation transmuteController = ResourceLocation.fromNamespaceAndPath("esotericism_tinker", "transmute_controller");
         if (ForgeRegistries.ITEMS.containsKey(transmuteController)) {
             output.accept(ControllerBinding.bind(upgrade, new ItemStack(ForgeRegistries.ITEMS.getValue(transmuteController))));
             output.accept(ControllerBinding.bind(new ItemStack(advanced.get()), new ItemStack(ForgeRegistries.ITEMS.getValue(transmuteController))));
@@ -199,5 +206,5 @@ public class SophisticatedSmeltery {
                 : RegistryObject.createOptional(id(path), Registries.ITEM, MODID);
     }
 
-    public static ResourceLocation id(String path) { return new ResourceLocation(MODID, path); }
+    public static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(MODID, path); }
 }

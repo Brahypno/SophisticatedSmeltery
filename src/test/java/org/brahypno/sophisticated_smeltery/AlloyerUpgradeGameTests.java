@@ -190,7 +190,7 @@ public final class AlloyerUpgradeGameTests {
         storage.getUpgradeHandler().setStackInSlot(1, new ItemStack(SophisticatedSmeltery.SEARED_CASTING_UPGRADE.get()));
         wrapper = alloyer(storage);
         var casting = (CastingUpgradeWrapper)storage.getUpgradeHandler().getSlotWrappers().get(1);
-        casting.casting().inventory().setStackInSlot(0, new ItemStack(BuiltInRegistries.ITEM.get(new ResourceLocation("tconstruct", "ingot_cast"))));
+        casting.casting().inventory().setStackInSlot(0, new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("tconstruct", "ingot_cast"))));
         helper.assertTrue(casting.pour(helper.getLevel()) == 90 && wrapper.getTank().isEmpty(), "Casting can consume alloyer output without a melting controller or backpack tank");
         wrapper.getComponents().setStackInSlot(0, tank(Fluids.WATER, 100));
         helper.assertTrue(!wrapper.canRemove(), "Ingredient fluids also prevent removing the upgrade");
@@ -232,7 +232,7 @@ public final class AlloyerUpgradeGameTests {
             public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
             public boolean stillValid(Player player) { return true; }
         }, 2, 2);
-        var recipe = (UpgradeClearingRecipe)helper.getLevel().getRecipeManager().byKey(new ResourceLocation("sophisticatedcore", "upgrade_clear")).orElseThrow();
+        var recipe = (UpgradeClearingRecipe)helper.getLevel().getRecipeManager().byKey(ResourceLocation.fromNamespaceAndPath("sophisticatedcore", "upgrade_clear")).orElseThrow();
         grid.setItem(0, wrapper.getUpgradeStack().copy());
         helper.assertTrue(recipe.matches(grid, helper.getLevel()) && AlloyerUpgradeWrapper.storedItems(grid.getItem(0)).size() == 2,
                 "Clearing an empty output returns ingredient tanks with their fluid and fuel items");

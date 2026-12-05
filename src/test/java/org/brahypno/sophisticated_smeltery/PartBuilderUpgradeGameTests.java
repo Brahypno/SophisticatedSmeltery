@@ -99,7 +99,7 @@ public final class PartBuilderUpgradeGameTests {
         try {
             var recipes = new ArrayList<>(original);
             recipes.add(new ItemPartRecipe(SophisticatedSmeltery.id("test_parts"), MaterialVariantId.parse("tconstruct:wood"), pattern,
-                    Ingredient.of(cast), 1, ItemOutput.fromStack(new ItemStack(Items.STICK, 4))));
+                    Ingredient.of(cast), 1, ItemOutput.fromStack(new ItemStack(Items.STICK, 4)), null));
             manager.replaceRecipes(recipes);
             PartBuilderUpgradeWrapper.invalidateRecipes();
             helper.assertTrue(wrapper.patterns().contains(pattern), "Reload refreshes an already open pattern list");

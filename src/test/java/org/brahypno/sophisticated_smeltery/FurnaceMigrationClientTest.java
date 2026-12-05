@@ -262,7 +262,7 @@ public final class FurnaceMigrationClientTest {
     }
 
     private static net.minecraft.world.level.block.Block transmuteBlock(String name) {
-        return ForgeRegistries.BLOCKS.getValue(new ResourceLocation("esotericism_tinker", name));
+        return ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("esotericism_tinker", name));
     }
 
     private static boolean formed(Minecraft mc, BlockPos pos) {

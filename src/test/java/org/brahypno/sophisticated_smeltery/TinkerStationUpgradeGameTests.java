@@ -59,7 +59,7 @@ public final class TinkerStationUpgradeGameTests {
     private static ToolBuildingRecipe building(GameTestHelper helper, String tool) {
         return helper.getLevel().getRecipeManager().getAllRecipesFor(TinkerRecipeTypes.TINKER_STATION.get()).stream()
                 .filter(ToolBuildingRecipe.class::isInstance).map(ToolBuildingRecipe.class::cast)
-                .filter(recipe -> ForgeRegistries.ITEMS.getKey(recipe.getOutput().asItem()).equals(new ResourceLocation("tconstruct", tool)))
+                .filter(recipe -> ForgeRegistries.ITEMS.getKey(recipe.getOutput().asItem()).equals(ResourceLocation.fromNamespaceAndPath("tconstruct", tool)))
                 .findFirst().orElseThrow();
     }
     private static ItemStack part(net.minecraft.world.level.ItemLike item, String material) {
@@ -90,7 +90,7 @@ public final class TinkerStationUpgradeGameTests {
             }
             helper.assertTrue(wrapper.layouts().stream().allMatch(layout -> layout.getInputCount() <= wrapper.getInputCount()), "Picker offers only supported layouts");
             var original = wrapper.layout().getName();
-            wrapper.select(new ResourceLocation("sophisticated_smeltery:missing"));
+            wrapper.select(ResourceLocation.parse("sophisticated_smeltery:missing"));
             helper.assertTrue(wrapper.layout().getName().equals(original), "Invalid layout messages cannot change selection");
         }
         helper.succeed();
@@ -210,7 +210,7 @@ public final class TinkerStationUpgradeGameTests {
     public static void tierRecipeAndReloadPreserveInputsSettingsAndNewSlots(GameTestHelper helper) {
         for (var host : hosts(helper)) {
             var wrapper = wrapper(helper, host, false);
-            fill(wrapper, building(helper, "pickaxe")); wrapper.select(new ResourceLocation("tconstruct:pickaxe"));
+            fill(wrapper, building(helper, "pickaxe")); wrapper.select(ResourceLocation.parse("tconstruct:pickaxe"));
             wrapper.rename("Saved pick"); wrapper.setShiftIntoStorage(true);
             var source = wrapper.getUpgradeStack().copy();
             var grid = grid(); grid.setItem(1, new ItemStack(TinkerTables.tinkersAnvil));
@@ -241,7 +241,7 @@ public final class TinkerStationUpgradeGameTests {
             var wood = RetexturedHelper.setTexture(new ItemStack(TinkerTables.tinkerStation), Blocks.CRIMSON_PLANKS);
             var grid = grid(); grid.setItem(1, wood);
             grid.setItem(3, new ItemStack(Items.IRON_INGOT)); grid.setItem(5, new ItemStack(Items.IRON_INGOT));
-            grid.setItem(4, new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation(
+            grid.setItem(4, new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath(
                     host.prefix.isEmpty() ? "sophisticatedbackpacks" : "sophisticatedstorage", "upgrade_base"))));
             grid.setItem(7, new ItemStack(Items.CHEST));
             var recipe = (CastingTierRecipe)helper.getLevel().getRecipeManager().byKey(SophisticatedSmeltery.id(host.prefix + "tinker_station_upgrade")).orElseThrow();

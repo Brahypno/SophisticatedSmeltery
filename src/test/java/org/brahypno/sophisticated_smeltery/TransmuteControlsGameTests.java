@@ -114,7 +114,7 @@ public final class TransmuteControlsGameTests {
     }
 
     private static ItemStack item(String name) {
-        return new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("esotericism_tinker", name)));
+        return new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("esotericism_tinker", name)));
     }
     private static BackpackWrapper storage(boolean advanced) {
         var storage = new BackpackWrapper(new ItemStack(ModItems.NETHERITE_BACKPACK.get()));

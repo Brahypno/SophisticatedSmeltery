@@ -24,7 +24,7 @@ import slimeknights.tconstruct.smeltery.block.entity.CastingBlockEntity;
 @PrefixGameTestTemplate(false)
 public final class CastingGameTests {
     private static ItemStack cast(String name) {
-        ItemStack item = new ItemStack(BuiltInRegistries.ITEM.get(new ResourceLocation("tconstruct", name)));
+        ItemStack item = new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("tconstruct", name)));
         if (item.isEmpty()) throw new IllegalStateException("Missing native cast " + name);
         return item;
     }

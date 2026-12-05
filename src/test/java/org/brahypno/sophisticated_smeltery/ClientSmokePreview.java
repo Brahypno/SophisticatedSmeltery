@@ -131,7 +131,7 @@ public final class ClientSmokePreview {
                         ControllerBinding.bind(new ItemStack(SophisticatedSmeltery.MELTING_UPGRADE.get()), new ItemStack(TinkerSmeltery.foundryController))));
                 if (net.minecraftforge.fml.ModList.get().isLoaded("esotericism_tinker")) {
                     var transmute = new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
-                            new net.minecraft.resources.ResourceLocation("esotericism_tinker", "transmute_controller")));
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("esotericism_tinker", "transmute_controller")));
                     for (int index = 0; index < 2; index++)
                         upgrades.add(ControllerBinding.bind(new ItemStack(SophisticatedSmeltery.MELTING_UPGRADE.get()), transmute));
                 }

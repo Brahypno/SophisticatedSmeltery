@@ -443,7 +443,7 @@ public final class UpgradeGameTests {
 
     @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID)
     public static void clearingRecipeNetworkAndMoltenContentsGuard(GameTestHelper helper) {
-        var id = new net.minecraft.resources.ResourceLocation("sophisticatedcore", "upgrade_clear");
+        var id = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("sophisticatedcore", "upgrade_clear");
         var loaded = helper.getLevel().getRecipeManager().byKey(id).orElseThrow();
         helper.assertTrue(loaded instanceof org.brahypno.sophisticated_smeltery.recipe.UpgradeClearingRecipe,
                 "The existing clear recipe ID must load the custom implementation instead of a competing recipe");

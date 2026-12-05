@@ -38,7 +38,7 @@ public final class CastingUpgradeGameTests {
         storage.getUpgradeHandler().setStackInSlot(1, new ItemStack(advanced
                 ? SophisticatedSmeltery.ADVANCED_SEARED_CASTING_UPGRADE.get() : SophisticatedSmeltery.SEARED_CASTING_UPGRADE.get()));
         casting(storage, 1).casting().inventory().setStackInSlot(0,
-                new ItemStack(BuiltInRegistries.ITEM.get(new ResourceLocation("tconstruct", "ingot_cast"))));
+                new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("tconstruct", "ingot_cast"))));
         return storage;
     }
     private static MeltingUpgradeWrapper furnace(BackpackWrapper storage) {

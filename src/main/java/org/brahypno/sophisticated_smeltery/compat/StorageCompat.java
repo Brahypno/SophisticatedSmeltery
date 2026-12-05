@@ -20,7 +20,7 @@ public final class StorageCompat {
 
     public static Item preferredItem(String path) {
         for (String mod : new String[]{"sophisticatedbackpacks", "sophisticatedstorage"}) {
-            Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(mod, path));
+            Item item = ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath(mod, path));
             if (item != null && item != Items.AIR) return item;
         }
         return Items.AIR;
@@ -29,7 +29,7 @@ public final class StorageCompat {
     public static double tankRatio(IStorageWrapper storage) {
         // Storage has no tank upgrade/config of its own; use the core default ratio of 1.
         if (!storage.getStorageType().equals("backpack")) return 1;
-        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation("sophisticatedbackpacks", "tank_upgrade"));
+        Item item = ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("sophisticatedbackpacks", "tank_upgrade"));
         return item instanceof TankUpgradeItem tank ? tank.getTankUpgradeConfig().stackMultiplierRatio.get() : 1;
     }
 

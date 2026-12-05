@@ -46,12 +46,12 @@ public final class TransmuteControlButton extends WidgetBase {
             ItemStack icon = switch (wrapper.getTransmuteMode()) {
                 case 1 -> new ItemStack(TinkerSmeltery.smelteryController);
                 case 2 -> new ItemStack(TinkerSmeltery.foundryController);
-                default -> new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("esotericism_tinker", "transmute_controller")));
+                default -> new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("esotericism_tinker", "transmute_controller")));
             };
             graphics.renderItem(icon, x + 1, y + 1);
             return;
         }
-        var state = ForgeRegistries.BLOCKS.getValue(new ResourceLocation("esotericism_tinker", "ashen_alloy_switch"))
+        var state = ForgeRegistries.BLOCKS.getValue(ResourceLocation.fromNamespaceAndPath("esotericism_tinker", "ashen_alloy_switch"))
                 .defaultBlockState().setValue(BlockStateProperties.ATTACH_FACE, AttachFace.WALL)
                 .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.SOUTH)
                 .setValue(BlockStateProperties.POWERED, wrapper.isTransmuteAlloying());

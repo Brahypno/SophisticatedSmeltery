@@ -209,7 +209,7 @@ public final class ManualTestCommand {
         var tank = storage.getUpgradeHandler().getTypeWrappers(net.p3pp3rf1y.sophisticatedcore.upgrades.tank.TankUpgradeItem.TYPE).iterator().next();
         tank.fill(new FluidStack(TinkerFluids.moltenIron.get(), 270), IFluidHandler.FluidAction.EXECUTE, false);
         ItemStack cast = new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
-                .get(new net.minecraft.resources.ResourceLocation("tconstruct", "ingot_sand_cast")));
+                .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tconstruct", "ingot_sand_cast")));
         ((CastingUpgradeWrapper)storage.getUpgradeHandler().getSlotWrappers().get(1)).casting().inventory().setStackInSlot(0, cast.copy());
         storage.getInventoryHandler().setStackInSlot(0, cast.copyWithCount(2));
         player.getInventory().selected = 0;
@@ -261,14 +261,14 @@ public final class ManualTestCommand {
                 player.getInventory().setItem(12, upgradeStack.copy());
             }
             storage.getUpgradeHandler().setStackInSlot(1, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
-                    .get(new net.minecraft.resources.ResourceLocation("sophisticatedbackpacks", "advanced_magnet_upgrade"))));
+                    .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("sophisticatedbackpacks", "advanced_magnet_upgrade"))));
         }
         if (casting) {
             storage.getUpgradeHandler().setStackInSlot(2, new ItemStack(SophisticatedSmeltery.ADVANCED_SEARED_CASTING_UPGRADE.get()));
             storage.getUpgradeHandler().setStackInSlot(3, new ItemStack(SophisticatedSmeltery.SEARED_CASTING_UPGRADE.get()));
             var castingWrapper = (CastingUpgradeWrapper)storage.getUpgradeHandler().getSlotWrappers().get(2);
             castingWrapper.casting().inventory().setStackInSlot(0, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM
-                    .get(new net.minecraft.resources.ResourceLocation("tconstruct", "ingot_cast"))));
+                    .get(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("tconstruct", "ingot_cast"))));
         }
         if (stackedMeltingSmoke) {
             storage.getInventoryHandler().setStackInSlot(0, new ItemStack(Items.IRON_INGOT, 16));
@@ -292,7 +292,7 @@ public final class ManualTestCommand {
             cow.saveWithoutId(nbt);
             net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.MobCatcherStorage.addCapturedMob(storage,
                     new net.p3pp3rf1y.sophisticatedbackpacks.upgrades.mobcatcher.CapturedMob(java.util.UUID.randomUUID(),
-                            new net.minecraft.resources.ResourceLocation("minecraft", "cow"), nbt, 0, 1, 2, 2,
+                            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("minecraft", "cow"), nbt, 0, 1, 2, 2,
                             false, "Cow", (int) cow.getHealth(), (int) cow.getMaxHealth()));
         }
         if (Boolean.getBoolean("sophisticatedsmeltery.heatingSwitchSmoke")) {
@@ -313,6 +313,6 @@ public final class ManualTestCommand {
 
     private static ItemStack transmuteItem(String name, int count) {
         return new ItemStack(net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
-                new net.minecraft.resources.ResourceLocation("esotericism_tinker", name)), count);
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("esotericism_tinker", name)), count);
     }
 }

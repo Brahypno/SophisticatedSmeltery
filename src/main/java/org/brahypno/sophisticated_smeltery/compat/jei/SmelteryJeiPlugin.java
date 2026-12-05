@@ -8,6 +8,7 @@ import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.recipe.RecipeIngredientRole;
 import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.transfer.IRecipeTransferContext;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandler;
 import mezz.jei.api.recipe.transfer.IRecipeTransferHandlerHelper;
@@ -53,8 +54,17 @@ public final class SmelteryJeiPlugin implements IModPlugin {
         @Override public Optional<MenuType<C>> getMenuType() { return Optional.empty(); }
         @Override public RecipeType<R> getRecipeType() { return recipeType; }
 
-        @Override @Nullable public IRecipeTransferError transferRecipe(C menu, R recipe, IRecipeSlotsView slots,
+        @Override @Nullable public IRecipeTransferError transferRecipe(IRecipeTransferContext<R, C> context, boolean doTransfer) {
+            return transfer(context.getContainer(), context.getRecipe(), context.getRecipeSlots(), context.isMaxTransfer(), doTransfer);
+        }
+
+        // JEI 15 still requires this abstract overload and older releases call it directly.
+        @Override @SuppressWarnings("removal") @Nullable public IRecipeTransferError transferRecipe(C menu, R recipe, IRecipeSlotsView slots,
                 Player player, boolean maxTransfer, boolean doTransfer) {
+            return transfer(menu, recipe, slots, maxTransfer, doTransfer);
+        }
+
+        @Nullable private IRecipeTransferError transfer(C menu, R recipe, IRecipeSlotsView slots, boolean maxTransfer, boolean doTransfer) {
             if (!(menu.getOpenContainer().orElse(null) instanceof TinkerStationUpgradeContainer station)) {
                 if (menu.getUpgradeContainers().values().stream().noneMatch(TinkerStationUpgradeContainer.class::isInstance)) {
                     return helper.createInternalError();

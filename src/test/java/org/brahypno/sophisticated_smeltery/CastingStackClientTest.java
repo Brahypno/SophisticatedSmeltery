@@ -122,7 +122,7 @@ public final class CastingStackClientTest {
         check(upgrades.insertItem(1, castingUpgrade, false).isEmpty(), "Install casting in the test backpack");
         check(upgrades.insertItem(0, stackUpgrade, false).isEmpty(), "Install a 4x stack upgrade in the test backpack");
         var casting = ((CastingUpgradeWrapper)upgrades.getSlotWrappers().get(1)).casting();
-        casting.inventory().setStackInSlot(0, new ItemStack(BuiltInRegistries.ITEM.get(new ResourceLocation("tconstruct", "ingot_cast"))));
+        casting.inventory().setStackInSlot(0, new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("tconstruct", "ingot_cast"))));
         int amount = 256 * FluidValues.INGOT;
         var source = new FluidTank(amount);
         source.fill(new FluidStack(TinkerFluids.moltenIron.get(), amount), FluidAction.EXECUTE);
@@ -153,7 +153,7 @@ public final class CastingStackClientTest {
                 "Fill the actual furnace with enough molten iron");
         melting.persist();
         var casting = (CastingUpgradeWrapper)upgrades.getSlotWrappers().get(1);
-        casting.casting().inventory().setStackInSlot(0, new ItemStack(BuiltInRegistries.ITEM.get(new ResourceLocation("tconstruct", "ingot_cast"))));
+        casting.casting().inventory().setStackInSlot(0, new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("tconstruct", "ingot_cast"))));
         casting.setOutputToStorage(true);
         casting.setAutomatic(true);
     }

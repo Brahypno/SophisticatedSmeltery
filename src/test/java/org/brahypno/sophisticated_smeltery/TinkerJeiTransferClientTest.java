@@ -3,8 +3,11 @@ package org.brahypno.sophisticated_smeltery;
 import java.util.List;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
 import mezz.jei.api.recipe.RecipeType;
+import mezz.jei.api.recipe.transfer.IRecipeTransferContext;
 import mezz.jei.api.recipe.transfer.IRecipeTransferError;
+import mezz.jei.api.recipe.transfer.RecipeTransferResult;
 import mezz.jei.api.runtime.IJeiRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -14,6 +17,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
@@ -95,12 +99,12 @@ public final class TinkerJeiTransferClientTest {
                 var before = wrapper.inventory().serializeNBT();
                 if (stage == 2) {
                     if (menu.getSlot(0).getItem().isEmpty()) return;
-                    check(transfer(menu, TConstructJEIConstants.MODIFIERS, unbreakable(), false, false) != null, "Five inputs cannot fit a basic station");
+                    check(transfer(screen, TConstructJEIConstants.MODIFIERS, unbreakable(), false, false) != null, "Five inputs cannot fit a basic station");
                     var recipe = runtime.getRecipeManager().createRecipeLookup(TConstructJEIConstants.TOOL_BUILDING).get()
                             .filter(candidate -> candidate.getId().getPath().equals("tools/building/pickaxe")).findFirst().orElseThrow();
-                    requireTransfer(transfer(menu, TConstructJEIConstants.TOOL_BUILDING, recipe, false, false), "Building preflight");
+                    requireTransfer(transfer(screen, TConstructJEIConstants.TOOL_BUILDING, recipe, false, false), "Building preflight");
                     check(before.equals(wrapper.inventory().serializeNBT()), "Building preflight is read-only");
-                    requireTransfer(transfer(menu, TConstructJEIConstants.TOOL_BUILDING, recipe, false, true), "Building transfer request");
+                    requireTransfer(transfer(screen, TConstructJEIConstants.TOOL_BUILDING, recipe, false, true), "Building transfer request");
                 } else {
                     if (wrapper.getTinkerableStack().isEmpty() || menu.getSlot(0).getItem().isEmpty()) return;
                     tool = wrapper.getTinkerableStack().copy();
@@ -108,9 +112,9 @@ public final class TinkerJeiTransferClientTest {
                             List.of(List.of(new ItemStack(Items.SHULKER_SHELL)), List.of(), List.of(new ItemStack(Items.DRAGON_BREATH))), false);
                     check(sparse.plan() != null && sparse.plan().ingredients().get(1).isEmpty()
                             && sparse.plan().ingredients().get(2).is(Items.DRAGON_BREATH), "A blank logical position stays blank");
-                    requireTransfer(transfer(menu, TConstructJEIConstants.MODIFIERS, unbreakable(), true, false), "Modifier preflight");
+                    requireTransfer(transfer(screen, TConstructJEIConstants.MODIFIERS, unbreakable(), true, false), "Modifier preflight");
                     check(before.equals(wrapper.inventory().serializeNBT()), "Modifier preflight is read-only");
-                    requireTransfer(transfer(menu, TConstructJEIConstants.MODIFIERS, unbreakable(), true, true), "Modifier transfer request");
+                    requireTransfer(transfer(screen, TConstructJEIConstants.MODIFIERS, unbreakable(), true, true), "Modifier transfer request");
                 }
                 stage++;
             } else if (stage == 3 && !wrapper.result().isEmpty()) {
@@ -143,13 +147,28 @@ public final class TinkerJeiTransferClientTest {
                         && recipe.getInputCount() == 5).findFirst().orElseThrow();
     }
 
-    private static <R> IRecipeTransferError transfer(StorageContainerMenuBase<?> menu, RecipeType<R> type, R recipe, boolean max, boolean apply) {
+    private static <C extends StorageContainerMenuBase<?>, R> IRecipeTransferError transfer(StorageScreenBase<C> screen,
+            RecipeType<R> type, R recipe, boolean max, boolean apply) {
         var recipes = runtime.getRecipeManager();
         var category = recipes.getRecipeCategory(type);
         var focus = runtime.getJeiHelpers().getFocusFactory().getEmptyFocusGroup();
         var layout = recipes.createRecipeLayoutDrawable(category, recipe, focus).orElseThrow();
-        var handler = runtime.getRecipeTransferManager().<StorageContainerMenuBase<?>, R>getRecipeTransferHandler(menu, category).orElseThrow();
-        return handler.transferRecipe(menu, recipe, layout.getRecipeSlotsView(), Minecraft.getInstance().player, max, apply);
+        var handler = runtime.getRecipeTransferManager().getRecipeTransferHandler(screen.getMenu(), category).orElseThrow();
+        return handler.transferRecipe(new TransferContext<>(recipe, type, screen, layout.getRecipeSlotsView(),
+                Minecraft.getInstance().player, max), apply);
+    }
+
+    private record TransferContext<R, C extends StorageContainerMenuBase<?>>(R recipe, RecipeType<R> type,
+            StorageScreenBase<C> screen, IRecipeSlotsView slots, Player player, boolean max) implements IRecipeTransferContext<R, C> {
+        @Override public int getTransferId() { return 0; }
+        @Override public void completeRecipeTransfer(RecipeTransferResult result) {}
+        @Override public R getRecipe() { return recipe; }
+        @Override public RecipeType<R> getRecipeType() { return type; }
+        @Override public C getContainer() { return screen.getMenu(); }
+        @Override public StorageScreenBase<C> getScreen() { return screen; }
+        @Override public IRecipeSlotsView getRecipeSlots() { return slots; }
+        @Override public Player getPlayer() { return player; }
+        @Override public boolean isMaxTransfer() { return max; }
     }
 
     private static void openFixture(ServerPlayer player, boolean useStorage) {
@@ -184,7 +203,7 @@ public final class TinkerJeiTransferClientTest {
             playerInventory.setItem(12, TinkerToolParts.toolBinding.get().withMaterial(iron));
             playerInventory.selected = 0;
             playerInventory.setItem(0, backpack);
-            station.select(new ResourceLocation("tconstruct", "pickaxe"));
+            station.select(ResourceLocation.fromNamespaceAndPath("tconstruct", "pickaxe"));
             station.setInput(0, new ItemStack(Items.DIRT));
         }
         player.inventoryMenu.broadcastChanges();
@@ -205,7 +224,6 @@ public final class TinkerJeiTransferClientTest {
     }
 
     private static void requireTransfer(IRecipeTransferError error, String operation) {
-        if (error != null) throw new IllegalStateException(operation + " failed with "
-                + error.getTooltip().stream().map(net.minecraft.network.chat.Component::getString).toList());
+        if (error != null) throw new IllegalStateException(operation + " failed with " + error.getType());
     }
 }

@@ -21,8 +21,8 @@ import slimeknights.tconstruct.library.recipe.partbuilder.Pattern;
 
 /** Native worktable icons and operations within the host's upgrade sidebar. */
 public final class ModifierWorktableUpgradeTab extends UpgradeSettingsTab<ModifierWorktableUpgradeContainer> {
-    private static final ResourceLocation TEXTURE = new ResourceLocation("tconstruct", "textures/gui/worktable.png");
-    private static final ResourceLocation CRAFTING_TEXTURE = new ResourceLocation("minecraft", "textures/gui/container/crafting_table.png");
+    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("tconstruct", "textures/gui/worktable.png");
+    private static final ResourceLocation CRAFTING_TEXTURE = ResourceLocation.fromNamespaceAndPath("minecraft", "textures/gui/container/crafting_table.png");
     private static final List<Pattern> HINTS = List.of(new Pattern("tconstruct:pickaxe"), new Pattern("tconstruct:ingot"), new Pattern("tconstruct:quartz"));
     private final TinkerStationInformationPanel information;
     private float scrollProgress;

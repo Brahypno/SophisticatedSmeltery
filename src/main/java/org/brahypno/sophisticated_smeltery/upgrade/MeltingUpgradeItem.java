@@ -23,7 +23,7 @@ public final class MeltingUpgradeItem extends UpgradeItemBase<MeltingUpgradeWrap
 
     private final ResourceLocation advancedController;
     public MeltingUpgradeItem() { this(false); }
-    public MeltingUpgradeItem(boolean advanced) { this(advanced ? new ResourceLocation("esotericism_tinker", "transmute_controller") : null); }
+    public MeltingUpgradeItem(boolean advanced) { this(advanced ? ResourceLocation.fromNamespaceAndPath("esotericism_tinker", "transmute_controller") : null); }
     public MeltingUpgradeItem(ResourceLocation controller) { super(SINGLE_CONTROLLER); advancedController = controller; }
     public ResourceLocation advancedController() { return advancedController; }
     public boolean isAdvanced() { return advancedController != null; }

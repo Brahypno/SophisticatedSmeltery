@@ -144,7 +144,7 @@ public final class StorageCompatibilityGameTests {
                 "Manual bucket insertion uses the furnace tank without backpacks");
         furnace.getTank().drain(1000, FluidAction.EXECUTE);
         furnace.getTank().fill(iron(90), FluidAction.EXECUTE);
-        casting.casting().inventory().setStackInSlot(0, new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("tconstruct", "ingot_cast"))));
+        casting.casting().inventory().setStackInSlot(0, new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("tconstruct", "ingot_cast"))));
         helper.assertTrue(casting.pour(helper.getLevel()) == 90, "Manual casting uses the installed furnace fluid");
         for (int tick = 0; tick < 80; tick++) casting.tick(null, helper.getLevel(), block.getBlockPos());
         helper.assertTrue(!casting.casting().inventory().getStackInSlot(1).isEmpty(), "Casting completes in a storage container");
@@ -167,7 +167,7 @@ public final class StorageCompatibilityGameTests {
         var inventory = casting.casting().inventory();
         int capacity = storage.getInventoryHandler().getBaseStackLimit(new ItemStack(Items.IRON_INGOT));
         helper.assertTrue(capacity >= 1024 && inventory.getSlotLimit(1) == capacity, "Casting takes the high-tier Storage capacity");
-        inventory.setStackInSlot(0, new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("tconstruct", "ingot_cast"))));
+        inventory.setStackInSlot(0, new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("tconstruct", "ingot_cast"))));
         inventory.setStackInSlot(1, new ItemStack(Items.IRON_INGOT, capacity - 1));
         furnace = furnace(storage);
         furnace.getTank().fill(iron(180), FluidAction.EXECUTE);
@@ -277,7 +277,7 @@ public final class StorageCompatibilityGameTests {
         var storage = link.primary.getStorageWrapper();
         storage.getUpgradeHandler().insertItem(1, new ItemStack(SophisticatedSmeltery.STORAGE_ADVANCED_SEARED_CASTING_UPGRADE.get()), false);
         var casting = (CastingUpgradeWrapper)storage.getUpgradeHandler().getSlotWrappers().get(1);
-        casting.casting().inventory().setStackInSlot(0, new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("tconstruct", "ingot_cast"))));
+        casting.casting().inventory().setStackInSlot(0, new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("tconstruct", "ingot_cast"))));
         casting.setAutomatic(true);
         StorageBlockEntity.serverTick(helper.getLevel(), link.secondary.getBlockPos(), link.secondary);
         helper.assertTrue(furnace(storage).getTank().getContained() == 180, "Secondary does not pour or run shared upgrades");
@@ -373,10 +373,10 @@ public final class StorageCompatibilityGameTests {
             }
             if (loaded) {
                 var recipe = helper.getLevel().getRecipeManager().byKey(SophisticatedSmeltery.id(prefix + "melting_upgrade")).orElseThrow();
-                var base = new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation(host, "upgrade_base")));
+                var base = new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath(host, "upgrade_base")));
                 helper.assertTrue(recipe.getIngredients().stream().anyMatch(ingredient -> ingredient.test(base)), "Recipe uses the correct host plate");
                 String other = prefix.isEmpty() ? "sophisticatedstorage" : "sophisticatedbackpacks";
-                var otherBase = ForgeRegistries.ITEMS.getValue(new ResourceLocation(other, "upgrade_base"));
+                var otherBase = ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath(other, "upgrade_base"));
                 if (otherBase != null && otherBase != Items.AIR)
                     helper.assertTrue(recipe.getIngredients().stream().noneMatch(ingredient -> ingredient.test(new ItemStack(otherBase))), "Host plates cannot craft the opposite upgrade family");
             }

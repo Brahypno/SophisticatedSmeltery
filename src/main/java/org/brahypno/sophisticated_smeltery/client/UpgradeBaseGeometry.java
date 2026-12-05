@@ -15,6 +15,6 @@ import net.minecraftforge.client.model.geometry.IUnbakedGeometry;
 public record UpgradeBaseGeometry(String host) implements IUnbakedGeometry<UpgradeBaseGeometry> {
     @Override public BakedModel bake(IGeometryBakingContext context, ModelBaker baker,
             Function<Material, TextureAtlasSprite> sprites, ModelState state, ItemOverrides overrides, ResourceLocation location) {
-        return baker.bake(new ResourceLocation(host, "item/upgrade_base"), state);
+        return baker.bake(ResourceLocation.fromNamespaceAndPath(host, "item/upgrade_base"), state);
     }
 }

@@ -36,7 +36,7 @@ import net.minecraft.core.BlockPos;
 @PrefixGameTestTemplate(false)
 public final class EstinkerBaselineGameTests {
     private static ItemStack controller() {
-        return new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("esotericism_tinker", "transmute_controller")));
+        return new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("esotericism_tinker", "transmute_controller")));
     }
 
     private static void finish(MeltingModuleInventory inventory) {
@@ -45,7 +45,7 @@ public final class EstinkerBaselineGameTests {
     }
 
     private static ItemStack component(String name, int count) {
-        return new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("esotericism_tinker", name)), count);
+        return new ItemStack(ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("esotericism_tinker", name)), count);
     }
 
     @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID, batch = "estinker_components")
@@ -265,7 +265,7 @@ public final class EstinkerBaselineGameTests {
             return;
         }
 
-        var controllerId = new ResourceLocation("esotericism_tinker", "transmute_controller");
+        var controllerId = ResourceLocation.fromNamespaceAndPath("esotericism_tinker", "transmute_controller");
         helper.assertTrue(ForgeRegistries.ITEMS.containsKey(controllerId), "Load the real Transmute controller item");
         ItemStack controller = new ItemStack(ForgeRegistries.ITEMS.getValue(controllerId));
         helper.assertTrue(recipe.isPresent() && ControllerBinding.supports(controller), "Enable the optional controller binding");

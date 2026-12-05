@@ -28,7 +28,7 @@ import org.brahypno.sophisticated_smeltery.casting.PortableCasting;
 @PrefixGameTestTemplate(false)
 public final class CastingExpansionGameTests {
     private static ItemStack cast(String name) {
-        return new ItemStack(BuiltInRegistries.ITEM.get(new ResourceLocation("tconstruct", name)));
+        return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.fromNamespaceAndPath("tconstruct", name)));
     }
     private static BackpackWrapper storage(boolean scorched, int iron) {
         var storage = new BackpackWrapper(new ItemStack(ModItems.NETHERITE_BACKPACK.get()));
