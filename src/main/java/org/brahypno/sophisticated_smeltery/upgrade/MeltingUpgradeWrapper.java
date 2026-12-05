@@ -2,17 +2,28 @@ package org.brahypno.sophisticated_smeltery.upgrade;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.fluids.FluidStack;
 import net.minecraftforge.fluids.capability.IFluidHandler;
+import net.minecraftforge.fluids.capability.templates.FluidTank;
+import net.minecraftforge.items.ItemHandlerHelper;
 import net.minecraftforge.items.ItemStackHandler;
+import net.minecraftforge.items.wrapper.CombinedInvWrapper;
+import net.minecraftforge.registries.ForgeRegistries;
 import org.brahypno.sophisticated_smeltery.compat.StorageCompat;
 import org.brahypno.sophisticated_smeltery.furnace.MobMelting;
 import net.minecraftforge.fml.ModList;
@@ -22,7 +33,10 @@ import net.p3pp3rf1y.sophisticatedcore.upgrades.IStackableContentsUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.ITickableUpgrade;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.UpgradeWrapperBase;
 import net.p3pp3rf1y.sophisticatedcore.upgrades.tank.TankUpgradeItem;
+import net.p3pp3rf1y.sophisticatedcore.upgrades.tank.TankUpgradeWrapper;
 import org.brahypno.sophisticated_smeltery.furnace.ControllerBinding;
+import org.brahypno.sophisticated_smeltery.furnace.FurnaceMigration;
+import org.brahypno.sophisticated_smeltery.furnace.PackedFurnaces;
 import org.brahypno.sophisticated_smeltery.mixin.RenderInfoAccess;
 import org.brahypno.sophisticated_smeltery.furnace.NativeFurnace;
 import org.brahypno.sophisticated_smeltery.furnace.PortableMobMelting;
@@ -30,6 +44,8 @@ import org.brahypno.sophisticated_smeltery.furnace.UpgradeTankHandler;
 import org.brahypno.sophisticated_smeltery.furnace.FurnaceFluidHandler;
 import org.brahypno.sophisticated_smeltery.furnace.FluidStorageUpgrade;
 import slimeknights.tconstruct.smeltery.block.entity.tank.SmelteryTank;
+import slimeknights.tconstruct.library.utils.NBTTags;
+import slimeknights.tconstruct.library.recipe.fuel.MeltingFuelLookup;
 import slimeknights.mantle.fluid.FluidTransferHelper;
 import slimeknights.mantle.fluid.transfer.FluidContainerTransferManager;
 import slimeknights.mantle.fluid.transfer.IFluidContainerTransfer.TransferDirection;
@@ -42,10 +58,13 @@ public final class MeltingUpgradeWrapper extends UpgradeWrapperBase<MeltingUpgra
     @Nullable private final MobMelting mobMelting;
     private final ItemStackHandler components;
     private final ItemStackHandler containers;
+    private ItemStackHandler virtualComponents = new ItemStackHandler(0);
+    private final List<FluidTank> importedFuel = new ArrayList<>();
     private boolean transferring;
     private boolean loading = true;
     private boolean dirty;
     private boolean renderedActive;
+    private boolean checkedLegacyPackedSummary;
     private int lastMaterials = -1;
     private double lastCapacityMultiplier = -1;
     private int[] inputSlots = new int[0];
@@ -70,7 +89,7 @@ public final class MeltingUpgradeWrapper extends UpgradeWrapperBase<MeltingUpgra
             @Override protected void onContentsChanged(int slot) {
                 if (!loading && furnace != null) {
                     updateCapacity();
-                    furnace.updateHeatComponents(components);
+                    updateHeatComponents();
                     persist();
                 }
             }
@@ -88,15 +107,301 @@ public final class MeltingUpgradeWrapper extends UpgradeWrapperBase<MeltingUpgra
         if (furnace != null) {
             if (state.contains("components")) components.deserializeNBT(state.getCompound("components"));
             if (state.contains("containers")) containers.deserializeNBT(state.getCompound("containers"));
+            for (Tag tagEntry : state.getList("importedFuel", Tag.TAG_COMPOUND)) {
+                addImportedFuel(FluidStack.loadFluidStackFromNBT((CompoundTag)tagEntry));
+            }
         }
+        loadVirtualComponents();
         loading = false;
-        if (furnace != null) furnace.updateHeatComponents(components);
+        if (furnace != null) updateHeatComponents();
         applyTransmuteControls();
     }
 
     public ItemStackHandler getComponents() { return components; }
     public ItemStackHandler getContainers() { return containers; }
     public boolean isOperational() { return furnace != null; }
+    public boolean supportsMigration() { return isOperational() && ((MeltingUpgradeItem)upgrade.getItem()).isAdvanced(); }
+    @Nullable public UUID packedId() {
+        CompoundTag tag = upgrade.getTag();
+        return tag != null && tag.hasUUID(PackedFurnaces.UPGRADE_REFERENCE) ? tag.getUUID(PackedFurnaces.UPGRADE_REFERENCE) : null;
+    }
+
+    public CompoundTag packedSummary() {
+        return upgrade.getTag() == null ? new CompoundTag() : upgrade.getTag().getCompound("packedFurnaceSummary");
+    }
+
+    public ItemStack packedController() {
+        var id = ResourceLocation.tryParse(packedSummary().getString("type"));
+        return id == null || !ForgeRegistries.ITEMS.containsKey(id) ? ItemStack.EMPTY : new ItemStack(ForgeRegistries.ITEMS.getValue(id));
+    }
+
+    public boolean canMergePacked() {
+        return supportsMigration() && packedId() != null
+                && packedController().is(ControllerBinding.getController(upgrade).getItem());
+    }
+
+    public void setPacked(@Nullable UUID id, CompoundTag summary) {
+        CompoundTag tag = upgrade.getOrCreateTag();
+        if (id == null) {
+            tag.remove(PackedFurnaces.UPGRADE_REFERENCE);
+            tag.remove("packedFurnaceSummary");
+        } else {
+            tag.putUUID(PackedFurnaces.UPGRADE_REFERENCE, id);
+            tag.put("packedFurnaceSummary", summary);
+        }
+        loadVirtualComponents();
+        updateCapacity();
+        updateHeatComponents();
+        persist();
+    }
+
+    private void loadVirtualComponents() {
+        CompoundTag summary = packedSummary();
+        CompoundTag counts = permanentMaterials().copy();
+        if (summary.getBoolean("merged")) addMaterialCounts(counts, summary.getCompound("materials"));
+        virtualComponents = new ItemStackHandler(counts.getAllKeys().size());
+        int slot = 0;
+        for (String key : counts.getAllKeys()) {
+            ResourceLocation id = ResourceLocation.tryParse(key);
+            if (id != null && ForgeRegistries.ITEMS.containsKey(id)) {
+                virtualComponents.setStackInSlot(slot++, new ItemStack(ForgeRegistries.ITEMS.getValue(id), counts.getInt(key)));
+            }
+        }
+    }
+
+    private void updateHeatComponents() {
+        furnace.updateHeatComponents(new CombinedInvWrapper(components, virtualComponents));
+    }
+
+    public int packedCapacityContribution() {
+        if (!packedSummary().getBoolean("merged") || furnace == null) return 0;
+        return getTank().getCapacity() - capacityFor(baseMaterialCount());
+    }
+
+    public int capacityAfterPackedMerge() {
+        return capacityFor(baseMaterialCount() + acceptedPackedMaterials(packedSummary().getCompound("materials")));
+    }
+
+    public int capacityAfterPackedAbsorption() {
+        var planned = planComponents(packedSummary().getCompound("materials"), new ArrayList<>());
+        return planned == null ? 0 : capacityFor(materialCount(planned) + acceptedPackedMaterials(permanentMaterials()));
+    }
+
+    private CompoundTag permanentMaterials() {
+        return upgrade.hasTag() ? upgrade.getTag().getCompound(ControllerBinding.PERMANENT_MATERIALS) : new CompoundTag();
+    }
+
+    private int baseMaterialCount() {
+        return materialCount(components) + acceptedPackedMaterials(permanentMaterials());
+    }
+
+    private static void addMaterialCounts(CompoundTag destination, CompoundTag added) {
+        for (String key : added.getAllKeys()) {
+            long count = (long)destination.getInt(key) + added.getInt(key);
+            destination.putInt(key, (int)Math.min(Integer.MAX_VALUE, count));
+        }
+    }
+
+    private int acceptedPackedMaterials(CompoundTag counts) {
+        int materials = 0;
+        for (String key : counts.getAllKeys()) {
+            var item = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse(key));
+            if (item != null && furnace.acceptsMaterial(new ItemStack(item))) materials += counts.getInt(key);
+        }
+        return materials;
+    }
+
+    public String togglePacked(ServerLevel level) {
+        if (!canMergePacked()) return "type";
+        UUID id = packedId();
+        PackedFurnaces store = PackedFurnaces.get(level);
+        CompoundTag record = store.read(id);
+        if (record == null) return "missing";
+        if (!record.getString("type").equals(ForgeRegistries.ITEMS.getKey(ControllerBinding.getController(upgrade).getItem()).toString())) return "type";
+        if (record.getBoolean("merged")) {
+            record.putBoolean("merged", false);
+            store.update(id, record);
+            setPacked(id, FurnaceMigration.summary(record));
+            return "unmerged";
+        }
+        return mergePacked(store, id, record, false);
+    }
+
+    public String absorbPacked(ServerLevel level) {
+        if (!canMergePacked()) return "type";
+        UUID id = packedId();
+        PackedFurnaces store = PackedFurnaces.get(level);
+        CompoundTag record = store.read(id);
+        if (record == null) return "missing";
+        if (!record.getString("type").equals(ForgeRegistries.ITEMS.getKey(ControllerBinding.getController(upgrade).getItem()).toString())) return "type";
+        return mergePacked(store, id, record, true);
+    }
+
+    @Nullable
+    private ItemStackHandler planComponents(CompoundTag counts, List<ItemStack> overflow) {
+        var planned = new ItemStackHandler(components.getSlots()) {
+            @Override public boolean isItemValid(int slot, ItemStack stack) { return components.isItemValid(slot, stack); }
+        };
+        for (int slot = 0; slot < components.getSlots(); slot++) {
+            planned.setStackInSlot(slot, components.getStackInSlot(slot).copy());
+        }
+        for (String key : counts.getAllKeys().stream().sorted().toList()) {
+            ResourceLocation id = ResourceLocation.tryParse(key);
+            if (id == null || !ForgeRegistries.ITEMS.containsKey(id)) return null;
+            ItemStack stack = new ItemStack(ForgeRegistries.ITEMS.getValue(id), counts.getInt(key));
+            if (stack.isEmpty()) return null;
+            ItemStack remaining = ItemHandlerHelper.insertItemStacked(planned, stack, false);
+            if (!remaining.isEmpty()) overflow.add(remaining);
+        }
+        return planned;
+    }
+
+    private String mergePacked(PackedFurnaces store, UUID id, CompoundTag record, boolean permanent) {
+        var componentOverflow = new ArrayList<ItemStack>();
+        CompoundTag packedMaterials = record.getCompound("materials");
+        var plannedComponents = permanent ? planComponents(packedMaterials, componentOverflow) : components;
+        if (plannedComponents == null) return "missing";
+        int materials = permanent ? materialCount(plannedComponents) + acceptedPackedMaterials(permanentMaterials())
+                : baseMaterialCount() + acceptedPackedMaterials(packedMaterials);
+        int capacity = capacityFor(materials);
+        CompoundTag contents = record.getCompound("contents");
+        List<FluidStack> incoming = new ArrayList<>();
+        boolean redistribute = permanent && getTank().getContained() > capacity;
+        if (redistribute) getTank().getFluids().stream().map(FluidStack::copy).forEach(incoming::add);
+        for (Tag entry : contents.getCompound("tank").getList("fluids", Tag.TAG_COMPOUND)) {
+            FluidStack stack = FluidStack.loadFluidStackFromNBT((CompoundTag)entry);
+            if (stack.isEmpty()) return "missing";
+            incoming.add(stack);
+        }
+        List<FluidStack> incomingFuel = new ArrayList<>();
+        ListTag blocks = record.getList("blocks", Tag.TAG_COMPOUND);
+        for (Tag entry : blocks) {
+            CompoundTag block = (CompoundTag)entry;
+            if (!block.contains("fuel")) continue;
+            FluidStack fluid = FluidStack.loadFluidStackFromNBT(block.getCompound("fuel"));
+            // Leave an unavailable fluid in the packed tank until its mod is present.
+            if (fluid.isEmpty()) return "missing";
+            if (MeltingFuelLookup.isFuel(fluid.getFluid())) incomingFuel.add(fluid);
+            else incoming.add(fluid);
+            block.getCompound("data").remove(NBTTags.TANK);
+            block.remove("fuel");
+        }
+        List<FluidStack> furnaceFills = new ArrayList<>();
+        Map<TankUpgradeWrapper, FluidStack> tankFills = new LinkedHashMap<>();
+        int furnaceRoom = redistribute ? capacity : Math.max(0, capacity - getTank().getContained());
+        if (!planLiquidFills(incoming, furnaceRoom, furnaceFills, tankFills)) return "capacity";
+        var items = contents.getCompound("inventory").getList("items", Tag.TAG_COMPOUND).stream()
+                .map(entry -> ItemStack.of((CompoundTag)entry)).toList();
+        Map<Integer, ItemStack> inputs = new LinkedHashMap<>();
+        if (!planStorageItems(items, slotCount(furnace.calculate(materials).volume()), inputs)
+                || !planStorageItems(componentOverflow, 0, inputs)) return "capacity";
+
+        incomingFuel.forEach(this::addImportedFuel);
+        if (permanent) {
+            loading = true;
+            try {
+                for (int slot = 0; slot < components.getSlots(); slot++) components.setStackInSlot(slot, plannedComponents.getStackInSlot(slot));
+            } finally {
+                loading = false;
+            }
+            setPacked(null, new CompoundTag());
+        } else {
+            record.remove("contents");
+            record.putBoolean("merged", true);
+            store.update(id, record);
+            setPacked(id, FurnaceMigration.summary(record));
+        }
+        var inventory = storageWrapper.getInventoryHandler();
+        inputs.forEach(inventory::setStackInSlot);
+        if (redistribute) {
+            getTank().setFluids(furnaceFills);
+            getTank().syncFluids();
+        } else {
+            for (FluidStack stack : furnaceFills) getTank().fill(stack, IFluidHandler.FluidAction.EXECUTE);
+        }
+        tankFills.forEach((tank, stack) -> tank.fill(stack, IFluidHandler.FluidAction.EXECUTE, true));
+        if (contents.contains("burn")) furnace.fuel().importBurn(contents.getCompound("burn"));
+        persist();
+        if (permanent) store.remove(id);
+        return permanent ? "absorbed" : "merged";
+    }
+
+    private boolean planLiquidFills(List<FluidStack> incoming, int furnaceRoom, List<FluidStack> furnaceFills,
+                                    Map<TankUpgradeWrapper, FluidStack> tankFills) {
+        var tanks = List.copyOf(storageWrapper.getUpgradeHandler().getTypeWrappers(TankUpgradeItem.TYPE));
+        for (FluidStack stack : incoming) {
+            int forFurnace = Math.min(furnaceRoom, stack.getAmount());
+            if (forFurnace > 0) furnaceFills.add(new FluidStack(stack, forFurnace));
+            furnaceRoom -= forFurnace;
+            int remaining = stack.getAmount() - forFurnace;
+            remaining = planTankFills(tanks, tankFills, stack, remaining, false);
+            remaining = planTankFills(tanks, tankFills, stack, remaining, true);
+            if (remaining != 0) return false;
+        }
+        return true;
+    }
+
+    private int planTankFills(List<TankUpgradeWrapper> tanks, Map<TankUpgradeWrapper, FluidStack> plan, FluidStack fluid,
+                              int remaining, boolean emptyTanks) {
+        for (var tank : tanks) {
+            if (remaining == 0) break;
+            FluidStack planned = plan.getOrDefault(tank, FluidStack.EMPTY);
+            FluidStack present = planned.isEmpty() ? tank.getContents() : planned;
+            if (present.isEmpty() != emptyTanks || !present.isEmpty() && !present.isFluidEqual(fluid)) continue;
+            int requested = (int)Math.min(Integer.MAX_VALUE, (long)planned.getAmount() + remaining);
+            int accepted = tank.fill(new FluidStack(fluid, requested), IFluidHandler.FluidAction.SIMULATE, true);
+            if (accepted <= planned.getAmount()) continue;
+            remaining -= accepted - planned.getAmount();
+            plan.put(tank, new FluidStack(fluid, accepted));
+        }
+        return remaining;
+    }
+
+    private boolean planStorageItems(List<ItemStack> stacks, int slots, Map<Integer, ItemStack> plan) {
+        if (stacks.isEmpty()) return true;
+        var inventory = storageWrapper.getInventoryHandler();
+        int first = areMeltingSlotsAtEnd() ? inventory.getSlots() - slots : 0;
+        List<Integer> slotOrder = new ArrayList<>(inventory.getSlots());
+        for (int slot = first; slot < first + slots; slot++) slotOrder.add(slot);
+        for (int slot = 0; slot < inventory.getSlots(); slot++) {
+            if (slot < first || slot >= first + slots) slotOrder.add(slot);
+        }
+        for (ItemStack stack : stacks) {
+            ItemStack remaining = stack.copy();
+            for (int slot : slotOrder) {
+                if (remaining.isEmpty()) break;
+                if (!inventory.isSlotAccessible(slot)) continue;
+                ItemStack existing = plan.getOrDefault(slot, inventory.getStackInSlot(slot));
+                if (!existing.isEmpty() && !ItemStack.isSameItemSameTags(existing, remaining)) continue;
+                if (!inventory.isItemValid(slot, remaining)) continue;
+                int limit = inventory.getStackLimit(slot, remaining);
+                int count = Math.min(remaining.getCount(), limit - existing.getCount());
+                if (count <= 0) continue;
+                plan.put(slot, remaining.copyWithCount(existing.getCount() + count));
+                remaining.shrink(count);
+            }
+            if (!remaining.isEmpty()) return false;
+        }
+        return true;
+    }
+
+    private void addImportedFuel(FluidStack stack) {
+        if (stack.isEmpty()) return;
+        for (FluidTank tank : importedFuel) {
+            if (tank.getFluid().isFluidEqual(stack) && Integer.MAX_VALUE - tank.getFluidAmount() >= stack.getAmount()) {
+                int amount = tank.getFluidAmount() + stack.getAmount();
+                tank.setCapacity(amount);
+                tank.setFluid(new FluidStack(stack, amount));
+                return;
+            }
+        }
+        FluidTank tank = new FluidTank(stack.getAmount()) {
+            @Override public int fill(FluidStack resource, FluidAction action) { return 0; }
+            @Override protected void onContentsChanged() { dirty = true; }
+        };
+        tank.setFluid(stack.copy());
+        importedFuel.add(tank);
+    }
     public boolean hasTransmuteControls() { return furnace != null && furnace.isTransmute() && ((MeltingUpgradeItem)upgrade.getItem()).isAdvanced(); }
     public int getTransmuteMode() { return hasTransmuteControls() && upgrade.hasTag() ? Math.floorMod(upgrade.getTag().getInt("transmuteMode"), 3) : 0; }
     public boolean isTransmuteAlloying() { return hasTransmuteControls() && upgrade.hasTag() && upgrade.getTag().getBoolean("transmuteAlloying"); }
@@ -150,9 +455,17 @@ public final class MeltingUpgradeWrapper extends UpgradeWrapperBase<MeltingUpgra
     }
 
     private int materialCount() {
-        int count = 1; // The bound controller is one of the structure blocks.
-        for (int slot = 0; slot < components.getSlots(); slot++) {
-            ItemStack stack = components.getStackInSlot(slot);
+        return materialCount(components) + countMaterials(virtualComponents);
+    }
+
+    private int materialCount(ItemStackHandler realComponents) {
+        return 1 + countMaterials(realComponents); // The bound controller is one of the structure blocks.
+    }
+
+    private int countMaterials(ItemStackHandler handler) {
+        int count = 0;
+        for (int slot = 0; slot < handler.getSlots(); slot++) {
+            ItemStack stack = handler.getStackInSlot(slot);
             if (furnace.acceptsMaterial(stack)) count += stack.getCount();
         }
         return count;
@@ -167,19 +480,27 @@ public final class MeltingUpgradeWrapper extends UpgradeWrapperBase<MeltingUpgra
             furnace.resize(count, multiplier);
             lastMaterials = count;
             lastCapacityMultiplier = multiplier;
-            furnace.updateHeatComponents(components);
+            updateHeatComponents();
         }
     }
 
     private boolean fitsAfterRemoving(int count) {
         if (furnace == null) return true;
-        int capacity = (int)Math.min(Integer.MAX_VALUE, furnace.calculate(materialCount() - count).capacity() * capacityMultiplier());
+        int capacity = capacityFor(materialCount() - count);
         return getTank().getContained() <= capacity;
     }
 
     public int getMeltingSlotCount() {
         if (furnace == null) return 0;
-        long slots = (long)Math.min(Integer.MAX_VALUE, furnace.dimensions().volume() * storageWrapper.getInventoryHandler().getStackSizeMultiplier());
+        return slotCount(furnace.dimensions().volume());
+    }
+
+    private int capacityFor(int materials) {
+        return (int)Math.min(Integer.MAX_VALUE, furnace.calculate(materials).capacity() * capacityMultiplier());
+    }
+
+    private int slotCount(int volume) {
+        long slots = (long)Math.min(Integer.MAX_VALUE, volume * storageWrapper.getInventoryHandler().getStackSizeMultiplier());
         return (int)Math.min(slots, storageWrapper.getInventoryHandler().getSlots());
     }
 
@@ -204,8 +525,18 @@ public final class MeltingUpgradeWrapper extends UpgradeWrapperBase<MeltingUpgra
 
     @Override public void tick(@Nullable Entity entity, Level level, BlockPos pos) {
         if (level.isClientSide || furnace == null) return;
+        if (!checkedLegacyPackedSummary && level instanceof ServerLevel server) {
+            checkedLegacyPackedSummary = true;
+            UUID id = packedId();
+            CompoundTag summary = packedSummary();
+            if (id != null && !summary.getBoolean("merged") && !summary.contains("previewItems")) {
+                CompoundTag record = PackedFurnaces.get(server).read(id);
+                if (record != null) setPacked(id, FurnaceMigration.summary(record));
+            }
+        }
         if (furnace.refreshRecipes()) lastMaterials = -1;
         updateCapacity();
+        restoreImportedNonFuel();
         int count = getMeltingSlotCount();
         int first = getFirstMeltingSlot();
         if (firstInputSlot != first || inputSlots.length != count) {
@@ -246,8 +577,33 @@ public final class MeltingUpgradeWrapper extends UpgradeWrapperBase<MeltingUpgra
 
     private List<IFluidHandler> fuelSources() {
         List<IFluidHandler> result = getInternalFuelTanks();
+        result.addAll(getImportedFuelTanks());
         result.addAll(getBackpackTanks());
         return result;
+    }
+
+    public List<IFluidHandler> getImportedFuelTanks() {
+        return importedFuel.stream().filter(tank -> !tank.isEmpty() && MeltingFuelLookup.isFuel(tank.getFluid().getFluid()))
+                .map(IFluidHandler.class::cast).toList();
+    }
+
+    private void restoreImportedNonFuel() {
+        for (FluidTank source : importedFuel) {
+            FluidStack fluid = source.getFluid();
+            if (fluid.isEmpty() || MeltingFuelLookup.isFuel(fluid.getFluid())) continue;
+            // Keep old imports recoverable even when the furnace is already over capacity.
+            int recoverable = Math.min(fluid.getAmount(), Integer.MAX_VALUE - getTank().getContained());
+            if (recoverable == 0) continue;
+            var fluids = new ArrayList<>(getTank().getFluids());
+            int existing = -1;
+            for (int index = 0; index < fluids.size(); index++) {
+                if (fluids.get(index).isFluidEqual(fluid)) { existing = index; break; }
+            }
+            if (existing < 0) fluids.add(new FluidStack(fluid, recoverable));
+            else fluids.set(existing, new FluidStack(fluid, fluids.get(existing).getAmount() + recoverable));
+            getTank().setFluids(fluids);
+            source.drain(recoverable, IFluidHandler.FluidAction.EXECUTE);
+        }
     }
 
     public boolean canRemove() {
@@ -299,6 +655,10 @@ public final class MeltingUpgradeWrapper extends UpgradeWrapperBase<MeltingUpgra
         if (mobMelting != null) mobMelting.save(state);
         state.put("components", components.serializeNBT());
         state.put("containers", containers.serializeNBT());
+        ListTag fuel = new ListTag();
+        importedFuel.removeIf(FluidTank::isEmpty);
+        importedFuel.forEach(tank -> fuel.add(tank.getFluid().writeToNBT(new CompoundTag())));
+        if (!fuel.isEmpty()) state.put("importedFuel", fuel);
         upgrade.getOrCreateTag().put(ControllerBinding.STATE, state);
         dirty = false;
         save();

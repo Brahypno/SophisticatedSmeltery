@@ -30,6 +30,10 @@ import slimeknights.tconstruct.smeltery.client.screen.HeatingStructureScreen;
 
 public final class CastingUpgradeTab extends UpgradeSettingsTab<CastingUpgradeContainer> {
     private static final ElementScreen FLOW_ARROW = new ElementScreen(HeatingStructureScreen.BACKGROUND, 124, 87, 18, 14, 256, 256);
+
+    static void renderAutomaticIcon(GuiGraphics graphics, int x, int y, boolean active) {
+        graphics.blit(GuiHelper.ICONS, x, y, active ? 144 : 160, 80, 16, 16);
+    }
     public CastingUpgradeTab(CastingUpgradeContainer container, Position position, StorageScreenBase<?> screen) {
         super(container, position, screen, text((container.getUpgradeWrapper().supportsAutomatic() ? "advanced_" : "")
                 + (container.getUpgradeWrapper().casting().requiresCast() ? "scorched_casting" : "casting")), container.getUpgradeStack().getHoverName());
@@ -139,7 +143,7 @@ public final class CastingUpgradeTab extends UpgradeSettingsTab<CastingUpgradeCo
                 case "pour" -> graphics.renderItem(new ItemStack(casting().requiresCast()
                         ? TinkerSmeltery.scorchedFaucet : TinkerSmeltery.searedFaucet), x + 1, y + 1);
                 case "return" -> icon(graphics, 144, 0);
-                case "automatic" -> icon(graphics, getContainer().getUpgradeWrapper().isAutomatic() ? 144 : 160, 80);
+                case "automatic" -> renderAutomaticIcon(graphics, x + 1, y + 1, getContainer().getUpgradeWrapper().isAutomatic());
                 case "output" -> icon(graphics, getContainer().getUpgradeWrapper().isOutputToStorage() ? 64 : 160, 48);
                 default -> { }
             }

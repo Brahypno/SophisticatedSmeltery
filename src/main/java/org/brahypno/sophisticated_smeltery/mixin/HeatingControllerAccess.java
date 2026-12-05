@@ -16,4 +16,6 @@ public interface HeatingControllerAccess {
     @Mutable @Accessor("fuelModule") void sophisticatedsmeltery$setFuel(MultitankFuelModule fuel);
     @Accessor("tick") void sophisticatedsmeltery$setTick(int tick);
     @Invoker("heat") void sophisticatedsmeltery$heat();
+    @Invoker("checkStructure") void sophisticatedsmeltery$checkStructure();
+    @Invoker("updateDisplayFluid") void sophisticatedsmeltery$updateDisplayFluid(net.minecraftforge.fluids.FluidStack fluid);
 }

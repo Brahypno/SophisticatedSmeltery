@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import slimeknights.tconstruct.smeltery.block.entity.controller.HeatingStructureBlockEntity;
 
 public final class ControllerBinding {
+    public static final String PERMANENT_MATERIALS = "permanentFurnaceMaterials";
     public static final String CONTROLLER = "controller";
     public static final String STATE = "furnace";
     private static final Map<Block, Boolean> SUPPORTED = new ConcurrentHashMap<>();
@@ -43,6 +44,7 @@ public final class ControllerBinding {
     }
 
     public static Component getControllerName(ItemStack stack) {
+        if (stack.isEmpty()) return Component.translatable("gui.sophisticated_smeltery.migration.furnace_name");
         if (stack.hasCustomHoverName() || !(stack.getItem() instanceof BlockItem item)) return stack.getHoverName();
         // Cache the translation component, never a resolved string: language/resource-pack changes still apply.
         return NAMES.computeIfAbsent(item.getBlock(), block -> {
@@ -87,6 +89,8 @@ public final class ControllerBinding {
     public static boolean cleanForBinding(ItemStack upgrade) {
         CompoundTag tag = upgrade.getTag();
         if (tag == null) return true;
+        if (tag.hasUUID(PackedFurnaces.UPGRADE_REFERENCE)) return false;
+        if (!tag.getCompound(PERMANENT_MATERIALS).isEmpty()) return false;
         CompoundTag state = tag.getCompound(STATE);
         return state.getCompound("tank").getList("fluids", Tag.TAG_COMPOUND).isEmpty();
     }

@@ -34,6 +34,14 @@
       "required": false
     },
     {
+      "id": "sophisticated_smeltery:advanced_smeltery_upgrade",
+      "required": false
+    },
+    {
+      "id": "sophisticated_smeltery:advanced_foundry_upgrade",
+      "required": false
+    },
+    {
       "id": "sophisticated_smeltery:advanced_transmute_upgrade",
       "required": false
     },

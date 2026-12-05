@@ -78,6 +78,7 @@ public final class EstinkerBaselineGameTests {
         wrapper.tick(null, helper.getLevel(), BlockPos.ZERO);
         furnace.refreshInputs();
         furnace.melting().getModule(0).set(0, 0);
+        furnace.calculate(47); // An uncommitted capacity preview must retain the current heat sources.
         furnace.tick(true, 0);
         furnace.tick(true, 1);
         int accelerated = furnace.melting().getCurrentTime(0);

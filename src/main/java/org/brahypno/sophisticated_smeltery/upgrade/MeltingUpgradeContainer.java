@@ -1,6 +1,8 @@
 package org.brahypno.sophisticated_smeltery.upgrade;
 
+import java.util.Set;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import slimeknights.mantle.fluid.FluidTransferHelper;
@@ -9,7 +11,11 @@ import net.p3pp3rf1y.sophisticatedcore.common.gui.SlotSuppliedHandler;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.StorageContainerMenuBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerBase;
 import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeContainerType;
+import net.p3pp3rf1y.sophisticatedcore.common.gui.UpgradeSlotChangeResult;
 import org.brahypno.sophisticated_smeltery.furnace.MeltingInputDistribution;
+import org.brahypno.sophisticated_smeltery.furnace.BackpackFluidInteraction;
+import org.brahypno.sophisticated_smeltery.furnace.FurnaceMigration;
+import org.brahypno.sophisticated_smeltery.furnace.ControllerBinding;
 
 public final class MeltingUpgradeContainer extends UpgradeContainerBase<MeltingUpgradeWrapper, MeltingUpgradeContainer> {
     public MeltingUpgradeContainer(Player player, int id, MeltingUpgradeWrapper wrapper,
@@ -67,6 +73,25 @@ public final class MeltingUpgradeContainer extends UpgradeContainerBase<MeltingU
     @Override public void handleMessage(CompoundTag data) {
         if (!upgradeWrapper.isOperational()) return;
         switch (data.getString("action")) {
+            case "togglePackedFurnace", "absorbPackedFurnace" -> {
+                if (player instanceof ServerPlayer serverPlayer
+                        && player.containerMenu instanceof StorageContainerMenuBase<?> menu
+                        && menu.getUpgradeContainers().get(getUpgradeContainerId()) == this && menu.stillValid(player)) {
+                    var packed = ControllerBinding.getControllerName(upgradeWrapper.packedController());
+                    String result = data.getString("action").equals("absorbPackedFurnace")
+                            ? upgradeWrapper.absorbPacked(serverPlayer.serverLevel()) : upgradeWrapper.togglePacked(serverPlayer.serverLevel());
+                    if (result.equals("merged") || result.equals("unmerged") || result.equals("absorbed")) {
+                        if (net.minecraftforge.fml.ModList.get().isLoaded("sophisticatedbackpacks")) {
+                            BackpackFluidInteraction.syncPackedUpgrade(serverPlayer, upgradeWrapper.getStorage());
+                        }
+                        menu.broadcastChanges();
+                        menu.updateSlotChangeError(new UpgradeSlotChangeResult.Success());
+                    } else {
+                        menu.updateSlotChangeError(new UpgradeSlotChangeResult.Fail(FurnaceMigration.message(result, packed),
+                                Set.of(), Set.of(), Set.of()));
+                    }
+                }
+            }
             case "heating" -> upgradeWrapper.setHeating(!upgradeWrapper.isHeating());
             case "meltingSlotPosition" -> upgradeWrapper.toggleMeltingSlotPosition();
             case "distributeMeltingInputs" -> {

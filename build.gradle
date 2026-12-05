@@ -96,6 +96,12 @@ minecraft {
         }
 
         client {
+            if (project.hasProperty('furnaceMigrationSmoke')) {
+                property 'sophisticatedsmeltery.furnaceMigrationSmoke', 'true'
+                workingDirectory project.file(providers.gradleProperty('withEstinker').map { it.toBoolean() }.getOrElse(false)
+                        ? 'build/transmute-migration-client' : 'build/furnace-migration-client')
+                mods { "${mod_id}" { source sourceSets.test } }
+            }
             if (project.hasProperty('modifierWorktableSmoke')) {
                 property 'sophisticatedsmeltery.modifierWorktableSmoke', 'true'
                 property 'sophisticatedsmeltery.modifierWorktableHost', providers.gradleProperty('modifierWorktableHost').getOrElse('backpack')

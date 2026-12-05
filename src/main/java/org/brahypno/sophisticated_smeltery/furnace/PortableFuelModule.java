@@ -48,6 +48,13 @@ public final class PortableFuelModule extends MultitankFuelModule {
     private record Selection(Candidate best, int required) { }
 
     private Burn currentBurn() { return new Burn(fuel, temperature, rate, fuelQuality, lastFuel.copy()); }
+
+    public void importBurn(CompoundTag tag) {
+        Burn incoming = Burn.load(tag);
+        if (incoming.remaining() <= 0) return;
+        if (hasFuel()) pausedBurns.add(incoming);
+        else restore(incoming);
+    }
     private void restore(Burn burn) {
         fuel = burn.remaining;
         temperature = burn.temperature;
@@ -106,7 +113,7 @@ public final class PortableFuelModule extends MultitankFuelModule {
                 FluidStack fluid = source.getFluidInTank(0);
                 if (!fluid.isEmpty() && fluid.isFluidEqual(lastFuel)) {
                     MeltingFuel recipe = findRecipe(fluid.getFluid());
-                    return FuelInfo.of(fluid, source.getTankCapacity(0), recipe == null ? 0 : recipe.getTemperature());
+                    if (recipe != null) return FuelInfo.of(fluid, source.getTankCapacity(0), recipe.getTemperature());
                 }
             }
         }
@@ -115,7 +122,7 @@ public final class PortableFuelModule extends MultitankFuelModule {
                 FluidStack fluid = source.getFluidInTank(tank);
                 if (!fluid.isEmpty()) {
                     MeltingFuel recipe = findRecipe(fluid.getFluid());
-                    return FuelInfo.of(fluid, source.getTankCapacity(tank), recipe == null ? 0 : recipe.getTemperature());
+                    if (recipe != null) return FuelInfo.of(fluid, source.getTankCapacity(tank), recipe.getTemperature());
                 }
             }
         }
@@ -146,6 +153,7 @@ public final class PortableFuelModule extends MultitankFuelModule {
         return route != null && route.handler.isFluidValid(route.tank, fluid);
     }
     @Override public int fill(FluidStack fluid, FluidAction action) {
+        if (fluid.isEmpty() || findRecipe(fluid.getFluid()) == null) return 0;
         int total = 0;
         for (IFluidHandler source : sources.get()) {
             int filled = source.fill(new FluidStack(fluid, fluid.getAmount() - total), action);

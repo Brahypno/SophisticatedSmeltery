@@ -21,12 +21,14 @@ public final class MeltingUpgradeItem extends UpgradeItemBase<MeltingUpgradeWrap
         public int getMaxUpgradesInGroupPerStorage(String storage, UpgradeGroup group) { return Integer.MAX_VALUE; }
     };
 
-    private final boolean advanced;
+    private final ResourceLocation advancedController;
     public MeltingUpgradeItem() { this(false); }
-    public MeltingUpgradeItem(boolean advanced) { super(SINGLE_CONTROLLER); this.advanced = advanced; }
-    public boolean isAdvanced() { return advanced; }
+    public MeltingUpgradeItem(boolean advanced) { this(advanced ? new ResourceLocation("esotericism_tinker", "transmute_controller") : null); }
+    public MeltingUpgradeItem(ResourceLocation controller) { super(SINGLE_CONTROLLER); advancedController = controller; }
+    public ResourceLocation advancedController() { return advancedController; }
+    public boolean isAdvanced() { return advancedController != null; }
     public boolean acceptsController(ItemStack controller) {
-        return ControllerBinding.supports(controller) && (!advanced || new ResourceLocation("esotericism_tinker", "transmute_controller")
+        return ControllerBinding.supports(controller) && (!isAdvanced() || advancedController
                 .equals(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(controller.getItem())));
     }
     @Override public UpgradeType<MeltingUpgradeWrapper> getType() { return TYPE; }

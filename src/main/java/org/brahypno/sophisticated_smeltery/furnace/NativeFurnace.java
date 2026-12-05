@@ -157,6 +157,7 @@ public final class NativeFurnace {
                             return controller.getTank().getCapacity();
                         });
                 applyDimensions(dimensions.x(), dimensions.y(), dimensions.z());
+                heatPolicy.updateControls(controller, transmuteMode, transmuteAlloying);
                 return result;
             } finally {
                 controller.getTank().setCapacity(oldCapacity);
@@ -176,6 +177,8 @@ public final class NativeFurnace {
         ((HeatingControllerAccess)controller).sophisticatedsmeltery$applyDimensions(new PortableStructureData(
                 new BlockPos(x + 1, y + caps - 1, z + 1), shape.sophisticatedsmeltery$hasFloor(),
                 shape.sophisticatedsmeltery$hasFrame(), shape.sophisticatedsmeltery$hasCeiling(), fuel::hasSources));
+        // Native Transmute structure updates queue a world scan that would overwrite the detached furnace's components.
+        heatPolicy.stopWorldComponentRefresh(controller);
     }
 
     public void resize(int materialCount, double capacityMultiplier) {

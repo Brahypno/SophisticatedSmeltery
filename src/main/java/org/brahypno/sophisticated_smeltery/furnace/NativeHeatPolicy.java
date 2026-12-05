@@ -49,6 +49,12 @@ record NativeHeatPolicy(boolean automaticAlloying, @Nullable Method clearWorldCo
         } catch (ReflectiveOperationException e) { throw new IllegalStateException("Cannot update Transmute heat components", e); }
     }
 
+    void stopWorldComponentRefresh(HeatingStructureBlockEntity controller) {
+        if (components == null) return;
+        try { components.heaterUpdateQueue.setBoolean(controller, false); }
+        catch (IllegalAccessException e) { throw new IllegalStateException("Cannot clear Transmute's world component scan", e); }
+    }
+
     int temperatureBonus(HeatingStructureBlockEntity controller) {
         if (components == null) return 0;
         try { return (int)components.temperature.invoke(controller); }
@@ -64,10 +70,11 @@ record NativeHeatPolicy(boolean automaticAlloying, @Nullable Method clearWorldCo
     }
 
     /** Resolve the optional API once; its own methods retain tags and configured effect values. */
-    private record TransmuteComponents(Field heater, Field accelerator, Method isHeater, Method isAccelerator, Method temperature,
+    private record TransmuteComponents(Field heater, Field accelerator, Field heaterUpdateQueue,
+                                      Method isHeater, Method isAccelerator, Method temperature,
                                       Field allowAlloying, Method meltType, Object[] modes) {
         TransmuteComponents(Class<?> type) throws ReflectiveOperationException {
-            this(type.getDeclaredField("heater"), type.getDeclaredField("accelerator"),
+            this(type.getDeclaredField("heater"), type.getDeclaredField("accelerator"), type.getDeclaredField("heaterUpdateQueue"),
                     type.getDeclaredMethod("isHeaterBlock", Block.class), type.getDeclaredMethod("isAccelBlock", Block.class),
                     type.getDeclaredMethod("getHeatTemperatureBuff"), type.getDeclaredField("allowAlloying"),
                     Class.forName("org.brahypno.esotericismtinker.smeltery.block.entity.module.SuperByproductMeltingModuleInventory").getMethod("updateMeltType",
@@ -75,6 +82,7 @@ record NativeHeatPolicy(boolean automaticAlloying, @Nullable Method clearWorldCo
                     Class.forName("org.brahypno.esotericismtinker.smeltery.block.entity.module.SuperByproductMeltingModuleInventory$MeltType").getEnumConstants());
             heater.setAccessible(true);
             accelerator.setAccessible(true);
+            heaterUpdateQueue.setAccessible(true);
             isHeater.setAccessible(true);
             isAccelerator.setAccessible(true);
             temperature.setAccessible(true);

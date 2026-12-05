@@ -55,9 +55,29 @@ final class SmelteryRecipeProvider extends JsonDataProvider {
                 advanced(prefix, casting, conditions, "has_casting_upgrade");
             }
             advanced(prefix, "spawner_upgrade", conditions, "has_upgrade");
+            String basicMelting = MOD + prefix + "melting_upgrade";
+            String blankAdvanced = MOD + prefix + "advanced_smeltery_upgrade";
+            recipe(prefix + "advanced_blank_melting_upgrade",
+                    object("type", MOD + "transmute_upgrade_tier", "blank", true, "pattern", array(" D ", "GUG", "RRR"),
+                            "key", object("D", tag("forge:gems/diamond"), "G", tag("forge:ingots/gold"),
+                                    "U", item(basicMelting), "R", tag("forge:dusts/redstone")),
+                            "result", item(blankAdvanced), "conditions", conditions),
+                    criteria("has_upgrade", predicate(basicMelting)));
             for (String controller : List.of("smeltery", "foundry", "transmute")) {
                 boolean transmute = controller.equals("transmute");
                 String controllerId = (transmute ? "esotericism_tinker:" : "tconstruct:") + controller + "_controller";
+                if (!transmute) {
+                    JsonObject input = item(MOD + prefix + "melting_upgrade");
+                    input.addProperty("type", "forge:partial_nbt");
+                    input.addProperty("nbt", "{controller:{id:\"" + controllerId + "\",Count:1b}}");
+                    String result = prefix + "advanced_" + controller + "_upgrade";
+                    shaped(result, MOD + "transmute_upgrade_tier", array(" D ", "GUG", "RRR"),
+                            object("D", tag("forge:gems/diamond"), "G", tag("forge:ingots/gold"), "U", input, "R", tag("forge:dusts/redstone")),
+                            result, conditions, "has_upgrade", predicate(MOD + prefix + "melting_upgrade"));
+                    recipe(prefix + "bind_advanced_" + controller + "_upgrade",
+                            object("type", MOD + "controller_binding", "controller", controllerId, "upgrade", blankAdvanced, "conditions", conditions),
+                            criteria("has_upgrade", predicate(blankAdvanced), "has_controller", predicate(controllerId)));
+                }
                 JsonObject unlocks = transmute ? criteria("has_upgrade_base", predicate(base))
                         : criteria("has_upgrade", predicate(MOD + prefix + "melting_upgrade"), "has_controller", predicate(controllerId));
                 recipe(prefix + controller + "_upgrade", object("type", MOD + "controller_binding", "controller", controllerId,

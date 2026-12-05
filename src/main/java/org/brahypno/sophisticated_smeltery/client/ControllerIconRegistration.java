@@ -26,6 +26,12 @@ public final class ControllerIconRegistration {
             if (original != null && brick != null) event.getModels().put(location, new ControllerIconModel(original, brick, null));
             BakedModel advanced = event.getModels().get(new ModelResourceLocation(
                     new net.minecraft.resources.ResourceLocation(prefix.isEmpty() ? "sophisticatedbackpacks" : "sophisticatedstorage", "advanced_magnet_upgrade"), "inventory"));
+            for (String type : java.util.List.of("smeltery", "foundry")) {
+                var id = new ModelResourceLocation(SophisticatedSmeltery.id(prefix + "advanced_" + type + "_upgrade"), "inventory");
+                BakedModel plate = event.getModels().get(id);
+                if (plate != null && brick != null && advanced != null)
+                    event.getModels().put(id, new ControllerIconModel(plate, brick, advanced.getParticleIcon()));
+            }
             var transmuteId = new ModelResourceLocation(SophisticatedSmeltery.id(prefix + "advanced_transmute_upgrade"), "inventory");
             BakedModel transmutePlate = event.getModels().get(transmuteId);
             if (transmutePlate != null && brick != null && advanced != null)

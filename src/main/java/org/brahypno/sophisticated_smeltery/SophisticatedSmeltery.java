@@ -9,12 +9,10 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeSerializer;
 import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.AddReloadListenerEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -66,6 +64,8 @@ public class SophisticatedSmeltery {
     public static final String MODID = "sophisticated_smeltery";
     public static final Logger LOGGER = LogUtils.getLogger();
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
+    public static final RegistryObject<MeltingUpgradeItem> ADVANCED_SMELTERY_UPGRADE = ITEMS.register("advanced_smeltery_upgrade", () -> new MeltingUpgradeItem(new ResourceLocation("tconstruct", "smeltery_controller")));
+    public static final RegistryObject<MeltingUpgradeItem> ADVANCED_FOUNDRY_UPGRADE = ITEMS.register("advanced_foundry_upgrade", () -> new MeltingUpgradeItem(new ResourceLocation("tconstruct", "foundry_controller")));
     public static final RegistryObject<MeltingUpgradeItem> MELTING_UPGRADE = ITEMS.register("melting_upgrade", MeltingUpgradeItem::new);
     public static final RegistryObject<PartBuilderUpgradeItem> PART_BUILDER_UPGRADE = ITEMS.register("part_builder_upgrade", PartBuilderUpgradeItem::new);
     public static final RegistryObject<ModifierWorktableUpgradeItem> MODIFIER_WORKTABLE_UPGRADE = ITEMS.register("modifier_worktable_upgrade", ModifierWorktableUpgradeItem::new);
@@ -80,6 +80,8 @@ public class SophisticatedSmeltery {
     public static final RegistryObject<CastingUpgradeItem> SCORCHED_CASTING_UPGRADE = ITEMS.register("scorched_casting_upgrade", () -> new CastingUpgradeItem(false, true));
     public static final RegistryObject<CastingUpgradeItem> ADVANCED_SCORCHED_CASTING_UPGRADE = ITEMS.register("advanced_scorched_casting_upgrade", () -> new CastingUpgradeItem(true, true));
     public static final DeferredRegister<Item> STORAGE_ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
+    public static final RegistryObject<MeltingUpgradeItem> STORAGE_ADVANCED_SMELTERY_UPGRADE = STORAGE_ITEMS.register("storage_advanced_smeltery_upgrade", () -> new MeltingUpgradeItem(new ResourceLocation("tconstruct", "smeltery_controller")));
+    public static final RegistryObject<MeltingUpgradeItem> STORAGE_ADVANCED_FOUNDRY_UPGRADE = STORAGE_ITEMS.register("storage_advanced_foundry_upgrade", () -> new MeltingUpgradeItem(new ResourceLocation("tconstruct", "foundry_controller")));
     public static final RegistryObject<MeltingUpgradeItem> STORAGE_MELTING_UPGRADE = STORAGE_ITEMS.register("storage_melting_upgrade", MeltingUpgradeItem::new);
     public static final RegistryObject<PartBuilderUpgradeItem> STORAGE_PART_BUILDER_UPGRADE = STORAGE_ITEMS.register("storage_part_builder_upgrade", PartBuilderUpgradeItem::new);
     public static final RegistryObject<ModifierWorktableUpgradeItem> STORAGE_MODIFIER_WORKTABLE_UPGRADE = STORAGE_ITEMS.register("storage_modifier_worktable_upgrade", ModifierWorktableUpgradeItem::new);
@@ -139,7 +141,6 @@ public class SophisticatedSmeltery {
             MinecraftForge.EVENT_BUS.register(org.brahypno.sophisticated_smeltery.furnace.PortableMobMelting.class);
         }
         bus.addListener(this::setup);
-        bus.addListener(this::creativeItems);
         MinecraftForge.EVENT_BUS.addListener((AddReloadListenerEvent event) ->
                 event.addListener((ResourceManagerReloadListener)resources -> {
                     NativeFurnace.invalidateRecipes();
@@ -166,16 +167,16 @@ public class SophisticatedSmeltery {
         });
     }
 
-    private void creativeItems(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) addCreativeUpgrades(event::accept);
-    }
-
     private static void addCreativeUpgrades(Consumer<ItemStack> output) {
         for (String prefix : List.of("", "storage_")) {
             var melting = prefix.isEmpty() ? MELTING_UPGRADE : STORAGE_MELTING_UPGRADE;
             if (!melting.isPresent()) continue;
             for (String name : List.of("melting_upgrade", "part_builder_upgrade", "tinker_station_upgrade", "tinkers_anvil_upgrade", "modifier_worktable_upgrade", "scorched_alloyer_upgrade", "spawner_upgrade", "advanced_spawner_upgrade"))
                 output.accept(new ItemStack(ForgeRegistries.ITEMS.getValue(id(prefix + name))));
+            for (String type : List.of("smeltery", "foundry")) {
+                ItemStack advanced = new ItemStack(ForgeRegistries.ITEMS.getValue(id(prefix + "advanced_" + type + "_upgrade")));
+                output.accept(ControllerBinding.bind(advanced, new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("tconstruct", type + "_controller")))));
+            }
             addBoundFurnaces(output, melting.get(), prefix.isEmpty() ? ADVANCED_TRANSMUTE_UPGRADE : STORAGE_ADVANCED_TRANSMUTE_UPGRADE);
             for (String name : List.of("seared_casting_upgrade", "advanced_seared_casting_upgrade", "scorched_casting_upgrade", "advanced_scorched_casting_upgrade"))
                 output.accept(new ItemStack(ForgeRegistries.ITEMS.getValue(id(prefix + name))));

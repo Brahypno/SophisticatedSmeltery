@@ -34,6 +34,85 @@ import slimeknights.tconstruct.smeltery.TinkerSmeltery;
 
 @PrefixGameTestTemplate(false)
 public final class TransmuteControlsGameTests {
+    private static TransientCraftingContainer craftingGrid() {
+        return new TransientCraftingContainer(new AbstractContainerMenu(null, -1) {
+            public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
+            public boolean stillValid(Player player) { return true; }
+        }, 3, 3);
+    }
+
+    @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID)
+    public static void smelteryAndFoundryTierCraftsKeepAllTags(GameTestHelper helper) {
+        var level = helper.getLevel();
+        for (String host : List.of("sophisticatedbackpacks", "sophisticatedstorage")) {
+            if (!ModList.get().isLoaded(host)) continue;
+            String prefix = host.equals("sophisticatedstorage") ? "storage_" : "";
+            var basic = ForgeRegistries.ITEMS.getValue(SophisticatedSmeltery.id(prefix + "melting_upgrade"));
+            var blankRecipe = (TransmuteTierRecipe)level.getRecipeManager()
+                    .byKey(SophisticatedSmeltery.id(prefix + "advanced_blank_melting_upgrade")).orElseThrow();
+            var blank = new ItemStack(basic);
+            blank.setHoverName(net.minecraft.network.chat.Component.literal("Named blank"));
+            var blankGrid = craftingGrid();
+            addTierMaterials(blankGrid);
+            blankGrid.setItem(4, blank);
+            var advancedBlank = blankRecipe.assemble(blankGrid, level.registryAccess());
+            helper.assertTrue(blankRecipe.matches(blankGrid, level)
+                    && ControllerBinding.getController(advancedBlank).isEmpty()
+                    && ControllerBinding.getController(blankRecipe.getResultItem(level.registryAccess())).isEmpty()
+                    && advancedBlank.getTag().equals(blank.getTag()), "Upgrade a blank while preserving all its tags");
+            for (String furnace : List.of("smeltery", "foundry")) {
+                var controller = ForgeRegistries.ITEMS.getValue(ResourceLocation.fromNamespaceAndPath("tconstruct", furnace + "_controller"));
+                ItemStack input = ControllerBinding.bind(new ItemStack(basic), new ItemStack(controller));
+                var state = new CompoundTag();
+                state.putBoolean("heating", true);
+                input.getOrCreateTag().put(ControllerBinding.STATE, state);
+                input.setHoverName(net.minecraft.network.chat.Component.literal("Named furnace"));
+                var lore = new net.minecraft.nbt.ListTag();
+                lore.add(net.minecraft.nbt.StringTag.valueOf("{\"text\":\"Saved lore\"}"));
+                input.getOrCreateTagElement("display").put("Lore", lore);
+
+                var grid = craftingGrid();
+                addTierMaterials(grid);
+                grid.setItem(4, input);
+                var id = SophisticatedSmeltery.id(prefix + "advanced_" + furnace + "_upgrade");
+                var recipe = (TransmuteTierRecipe)level.getRecipeManager().byKey(id).orElseThrow();
+                var previewInput = recipe.getIngredients().get(4).getItems()[0];
+                var previewOutput = recipe.getResultItem(level.registryAccess());
+                helper.assertTrue(ControllerBinding.getController(previewInput).is(controller)
+                        && ControllerBinding.getController(previewOutput).is(controller),
+                        "The recipe preview shows matching bound controllers on both sides for " + id);
+                grid.setItem(4, new ItemStack(basic));
+                helper.assertTrue(!recipe.matches(grid, level), "An unbound upgrade cannot produce a bound furnace");
+                grid.setItem(4, input);
+                helper.assertTrue(recipe.matches(grid, level), "Match the bound " + id);
+                var result = recipe.assemble(grid, level.registryAccess());
+                helper.assertTrue(result.is(ForgeRegistries.ITEMS.getValue(id)) && result.getTag().equals(input.getTag())
+                        && result.getTag() != input.getTag(), "Copy all tags, including display name and lore, for " + id);
+                blankGrid.setItem(4, input);
+                helper.assertTrue(!blankRecipe.matches(blankGrid, level), "Bound input cannot use the blank recipe");
+
+                var binding = (org.brahypno.sophisticated_smeltery.recipe.VisibleControllerBindingRecipe)level.getRecipeManager()
+                        .byKey(SophisticatedSmeltery.id(prefix + "bind_advanced_" + furnace + "_upgrade")).orElseThrow();
+                var bindingGrid = craftingGrid();
+                bindingGrid.setItem(0, advancedBlank.copy());
+                bindingGrid.setItem(1, new ItemStack(controller));
+                ItemStack bound = binding.assemble(bindingGrid, level.registryAccess());
+                helper.assertTrue(binding.matches(bindingGrid, level) && bound.is(result.getItem())
+                        && binding.getResultItem(level.registryAccess()).is(result.getItem())
+                        && ControllerBinding.getController(bound).is(controller)
+                        && bound.getHoverName().equals(blank.getHoverName()), "Bind the advanced blank to " + furnace);
+            }
+        }
+        helper.succeed();
+    }
+
+    private static void addTierMaterials(TransientCraftingContainer grid) {
+        grid.setItem(1, new ItemStack(Items.DIAMOND));
+        grid.setItem(3, new ItemStack(Items.GOLD_INGOT));
+        grid.setItem(5, new ItemStack(Items.GOLD_INGOT));
+        for (int slot = 6; slot < 9; slot++) grid.setItem(slot, new ItemStack(Items.REDSTONE));
+    }
+
     private static ItemStack item(String name) {
         return new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation("esotericism_tinker", name)));
     }
@@ -91,10 +170,7 @@ public final class TransmuteControlsGameTests {
         original.getTank().fill(new FluidStack(TinkerFluids.moltenIron.get(), 90), FluidAction.EXECUTE);
         original.getContainers().setStackInSlot(1, new ItemStack(Items.BUCKET));
         original.persist();
-        var grid = new TransientCraftingContainer(new AbstractContainerMenu(null, -1) {
-            public ItemStack quickMoveStack(Player player, int slot) { return ItemStack.EMPTY; }
-            public boolean stillValid(Player player) { return true; }
-        }, 3, 3);
+        var grid = craftingGrid();
         grid.setItem(0, item("ashen_alloy_switch"));
         grid.setItem(1, new ItemStack(Items.DIAMOND));
         grid.setItem(2, item("ashen_melt_switch"));

@@ -24,6 +24,21 @@ public abstract class HeatingControllerMixin implements PortableController {
     public boolean sophisticatedsmeltery$isSizing() { return sophisticatedsmeltery$sizing; }
     public int sophisticatedsmeltery$getFluidRevision() { return sophisticatedsmeltery$fluidRevision; }
 
+    @Inject(method = "updateFluidsFromPacket", at = @At("RETURN"))
+    private void sophisticatedsmeltery$clearEmptyFluidModel(java.util.List<FluidStack> fluids, CallbackInfo ci) {
+        // An empty-to-empty tank update does not produce a native order change.
+        if (fluids.isEmpty() && !sophisticatedsmeltery$isPortable()) {
+            ((HeatingControllerAccess)this).sophisticatedsmeltery$updateDisplayFluid(FluidStack.EMPTY);
+        }
+    }
+
+    @Inject(method = "setStructureSize", at = @At("RETURN"))
+    private void sophisticatedsmeltery$refreshFluidModelAfterRebuild(CallbackInfo ci) {
+        if (sophisticatedsmeltery$isPortable()) return;
+        var controller = (HeatingStructureBlockEntity)(Object)this;
+        ((HeatingControllerAccess)this).sophisticatedsmeltery$updateDisplayFluid(controller.getTank().getFluidInTank(0));
+    }
+
     @Inject(method = "notifyFluidsChanged", at = @At("HEAD"), cancellable = true)
     private void sophisticatedsmeltery$portableFluids(ISmelteryTankHandler.FluidChange type, FluidStack fluid, CallbackInfo ci) {
         if (sophisticatedsmeltery$isPortable()) {

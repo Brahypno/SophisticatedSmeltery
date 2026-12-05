@@ -1,0 +1,32 @@
+{
+  "type": "sophisticated_smeltery:transmute_upgrade_tier",
+  "blank": true,
+  "conditions": [
+    {
+      "type": "forge:mod_loaded",
+      "modid": "sophisticatedstorage"
+    }
+  ],
+  "key": {
+    "D": {
+      "tag": "forge:gems/diamond"
+    },
+    "G": {
+      "tag": "forge:ingots/gold"
+    },
+    "R": {
+      "tag": "forge:dusts/redstone"
+    },
+    "U": {
+      "item": "sophisticated_smeltery:storage_melting_upgrade"
+    }
+  },
+  "pattern": [
+    " D ",
+    "GUG",
+    "RRR"
+  ],
+  "result": {
+    "item": "sophisticated_smeltery:storage_advanced_smeltery_upgrade"
+  }
+}

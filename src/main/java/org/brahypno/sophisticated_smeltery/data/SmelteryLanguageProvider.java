@@ -13,8 +13,71 @@ final class SmelteryLanguageProvider extends LanguageProvider {
     }
 
     @Override protected void addTranslations() {
-        if (locale.equals("zh_cn")) chinese();
+        boolean zh = locale.equals("zh_cn");
+        migrationTranslations(zh);
+        String migrationTooltip = "\n" + controllerTransferHint(zh);
+        for (String prefix : java.util.List.of("", "storage_")) {
+            String meltingTooltip = prefix.isEmpty()
+                    ? (zh ? "让背包按绑定控制器的规则熔炼物品。" : "Melts backpack items using the bound controller's rules.")
+                    : (zh ? "让存储按绑定控制器的规则熔炼物品。" : "Melts storage items using the bound controller's rules.");
+            String upgradeKey = "item.sophisticated_smeltery." + prefix;
+            add(upgradeKey + "melting_upgrade.tooltip", meltingTooltip);
+            add(upgradeKey + "advanced_transmute_upgrade.tooltip", meltingTooltip + (zh
+                    ? "支持嬗变、冶炼炉、熔铸炉三种模式，并可独立开关合金。"
+                    : " Switch between Transmute, Smeltery and Foundry modes and toggle alloying independently.") + migrationTooltip);
+            for (String type : java.util.List.of("smeltery", "foundry")) {
+                String key = upgradeKey + "advanced_" + type + "_upgrade";
+                if (type.equals("smeltery")) add(key, zh ? "高级空白熔炼升级" : "Advanced Blank Melting Upgrade");
+                else add(key, zh ? "高级熔铸炉升级" : "Advanced Foundry Upgrade");
+                add(key + ".bound", zh ? "高级%s升级" : "Advanced %s Upgrade");
+                add(key + ".tooltip", meltingTooltip + migrationTooltip);
+            }
+        }
+        if (zh) chinese();
         else english();
+    }
+
+    private static String controllerTransferHint(boolean zh) {
+        return zh ? "手持背包右键已成形的控制器，可取出全部液体。若控制器内没有液体，则转入背包升级中的液体。"
+                : "Hold the backpack and right-click a formed controller to draw all its fluid. If empty, it receives fluid from the backpack upgrade.";
+    }
+
+    private void migrationTranslations(boolean zh) {
+        String key = "gui.sophisticated_smeltery.migration.";
+        add(key + "furnace_name", zh ? "匠魂炉" : "Tinkers’ Construct furnace");
+        add(key + "merge", zh ? "暂时合并" : "Temporary Merge");
+        add(key + "unmerge", zh ? "解除合并" : "Detach");
+        add(key + "absorb", zh ? "永久合并" : "Permanently Merge");
+        add(key + "absorb_hint", zh ? "两秒内点击两次确认。搬运中的%s会拆成方块，优先放入升级的组件格，剩余放入背包。拆开后无法再快速部署，可以打包其他成型的匠魂炉。"
+                : "Click twice within two seconds to unpack the %s into blocks. They go into the upgrade’s component slots first, then into the backpack. The dismantled furnace can no longer be quickly deployed. You can then pack another formed Tinkers’ Construct furnace.");
+        add(key + "absorb_confirm", zh ? "再次点击确认永久合并" : "Click again to confirm permanent merge");
+        add(key + "detach_hint", zh ? "移除收纳的组件对容量的加成，转入的内容物留在背包" : "Detach the structure contribution. Transferred contents stay in the backpack.");
+        add(key + "liquid_hint", controllerTransferHint(zh));
+        add(key + "liquid_full", zh ? "%s没有空间接收液体" : "%s has no space for more fluid");
+        add(key + "liquid_moved", zh ? "已取出 %s mB 液体" : "Drew %s mB of molten fluid");
+        add(key + "liquid_deposited", zh ? "已转入 %s mB 液体" : "Transferred %s mB of fluid into the controller");
+        add(key + "capacity_after_merge", zh ? "合并后额定容量：%s mB" : "Rated capacity after merge: %s mB");
+        add(key + "merge_hint", zh ? "暂时合并会把搬迁的%1$s转入%2$s升级。液体和物品等会进入%2$s升级或背包内。"
+                : "Merging temporarily adds the packed %1$s to the %2$s upgrade. Fluids, items, and other contents go into the %2$s upgrade or the backpack.");
+        add(key + "overflow_hint", zh ? "装不下的物品和液体会转入背包物品栏和储罐" : "Overflow goes to the backpack inventory and tank upgrades");
+        add(key + "preview_items", zh ? "封存物品" : "Packed items");
+        add(key + "preview_fluids", zh ? "封存液体" : "Packed fluids");
+        add(key + "preview_more", zh ? "另有 %s 种内容物" : "%s more contents");
+        add(key + "item_amount", "%s × %s");
+        add(key + "fluid_amount", "%s · %s mB");
+        add(key + "mismatch", zh ? "收纳的是%s，不能放入%s升级" : "The packed %s cannot merge into a %s upgrade");
+        add(key + "details", zh ? "%s · %s × %s × %s · %s 个组件" : "%s · %s × %s × %s · %s components");
+        add(key + "contribution", zh ? "熔液容量贡献：%s mB" : "Added molten capacity: %s mB");
+        add(key + "space", zh ? "%s结构不完整，或部署空间不足" : "%s is incomplete or the deployment area is obstructed");
+        add(key + "size", zh ? "%s的结构或内容物超过收纳上限" : "The %s layout or contents exceed the packing limit");
+        add(key + "permission", zh ? "没有修改%s方块的权限" : "You cannot modify the %s blocks here");
+        add(key + "packed", zh ? "已收纳%s" : "Packed %s");
+        add(key + "deployed", zh ? "已部署%s" : "Deployed %s");
+        add(key + "occupied", zh ? "目标控制器必须未成形且为空" : "The target controller must be unformed and empty");
+        add(key + "missing", zh ? "找不到%s的收纳记录" : "No packed record found for %s");
+        add(key + "type", zh ? "控制器炉型不匹配" : "Controller type does not match");
+        add(key + "facing", zh ? "%s控制器朝向与收纳时不一致" : "Align the %s controller with the original facing");
+        add(key + "capacity", zh ? "物品栏或流体容量不足，当前收纳与合并状态保持原样" : "Not enough item or fluid storage. The packed furnace and its merge state are unchanged.");
     }
 
     private void workstationTranslations(boolean chinese) {
@@ -83,9 +146,8 @@ final class SmelteryLanguageProvider extends LanguageProvider {
         add("gui.sophisticated_smeltery.alloyer_input_hint", "Input tank %s: install one tank accepted by the alloyer tank tag.");
         add("gui.sophisticated_smeltery.alloyer_fuel_hint", "Fuel slot (ninth slot): insert solid fuel or a fuel tank. Backpack tanks can also supply liquid fuel.");
         add("itemGroup.sophisticated_smeltery", "Sophisticated Smeltery");
-        add("item.sophisticated_smeltery.advanced_transmute_upgrade", "Blank Advanced Transmute Upgrade");
+        add("item.sophisticated_smeltery.advanced_transmute_upgrade", "Advanced Transmute Upgrade");
         add("item.sophisticated_smeltery.advanced_transmute_upgrade.bound", "Advanced %s Upgrade");
-        add("item.sophisticated_smeltery.advanced_transmute_upgrade.tooltip", "Switch between Transmute, Smeltery and Foundry modes and toggle alloying independently.");
         add("gui.sophisticated_smeltery.transmute_mode_0", "Melting mode: Transmute");
         add("gui.sophisticated_smeltery.transmute_mode_1", "Melting mode: Smeltery");
         add("gui.sophisticated_smeltery.transmute_mode_2", "Melting mode: Foundry");
@@ -128,7 +190,6 @@ final class SmelteryLanguageProvider extends LanguageProvider {
         add("gui.sophisticated_smeltery.cast_lock_on", "Cast locked");
         add("gui.sophisticated_smeltery.cast_lock_hint", "Remembers this cast's item and data; refills it from storage after use. Click again to unlock.");
         add("item.sophisticated_smeltery.melting_upgrade", "Blank Melting Upgrade");
-        add("item.sophisticated_smeltery.melting_upgrade.tooltip", "Melts backpack items using the bound controller's rules.");
         add("item.sophisticated_smeltery.melting_upgrade.bound", "%s Upgrade");
         add("error.sophisticated_smeltery.one_controller", "Only one melting controller can be installed.");
         add("error.sophisticated_smeltery.bind_controller", "Bind a supported controller before installing this upgrade.");
@@ -152,9 +213,8 @@ final class SmelteryLanguageProvider extends LanguageProvider {
         add("item.sophisticated_smeltery.storage_advanced_spawner_upgrade.tooltip", "Ignores player distance and natural spawn rules. Space, nearby limits, delay and redstone control still apply.");
         add("item.sophisticated_smeltery.storage_scorched_alloyer_upgrade", "Scorched Alloyer Upgrade");
         add("item.sophisticated_smeltery.storage_scorched_alloyer_upgrade.tooltip", "Alloys fluids independently alongside melting upgrades. Includes an output tank and a 3x3 component grid for eight input tanks and one fuel slot.");
-        add("item.sophisticated_smeltery.storage_advanced_transmute_upgrade", "Blank Advanced Transmute Upgrade");
+        add("item.sophisticated_smeltery.storage_advanced_transmute_upgrade", "Advanced Transmute Upgrade");
         add("item.sophisticated_smeltery.storage_advanced_transmute_upgrade.bound", "Advanced %s Upgrade");
-        add("item.sophisticated_smeltery.storage_advanced_transmute_upgrade.tooltip", "Switch between Transmute, Smeltery and Foundry modes and toggle alloying independently.");
         add("item.sophisticated_smeltery.storage_seared_casting_upgrade", "Seared Casting Upgrade");
         add("item.sophisticated_smeltery.storage_advanced_seared_casting_upgrade", "Advanced Seared Casting Upgrade");
         add("item.sophisticated_smeltery.storage_advanced_seared_casting_upgrade.tooltip", "Pours manually or automatically, preferring the furnace's bottom fluid before tank upgrades.");
@@ -164,7 +224,6 @@ final class SmelteryLanguageProvider extends LanguageProvider {
         add("item.sophisticated_smeltery.storage_scorched_casting_upgrade.tooltip", "Casts using scorched table or basin rules. Requires a cast; lock it to refill from storage.");
         add("item.sophisticated_smeltery.storage_advanced_scorched_casting_upgrade.tooltip", "Pours manually or automatically using scorched casting rules. Lock a cast to refill from storage.");
         add("item.sophisticated_smeltery.storage_melting_upgrade", "Blank Melting Upgrade");
-        add("item.sophisticated_smeltery.storage_melting_upgrade.tooltip", "Melts storage items using the bound controller's rules.");
         add("item.sophisticated_smeltery.storage_melting_upgrade.bound", "%s Upgrade");
     }
 
@@ -187,9 +246,8 @@ final class SmelteryLanguageProvider extends LanguageProvider {
         add("gui.sophisticated_smeltery.spawner_slot", "放入一个刷怪笼；升级模块开关控制刷怪。");
         add("gui.sophisticated_smeltery.spawner", "刷怪笼");
         add("itemGroup.sophisticated_smeltery", "精妙匠魂");
-        add("item.sophisticated_smeltery.advanced_transmute_upgrade", "空白高级嬗变炉升级");
+        add("item.sophisticated_smeltery.advanced_transmute_upgrade", "高级嬗变炉升级");
         add("item.sophisticated_smeltery.advanced_transmute_upgrade.bound", "高级%s升级");
-        add("item.sophisticated_smeltery.advanced_transmute_upgrade.tooltip", "支持嬗变、冶炼炉、熔铸炉三种模式，并可独立开关合金。");
         add("gui.sophisticated_smeltery.transmute_mode_0", "熔炼模式：嬗变炉");
         add("gui.sophisticated_smeltery.transmute_mode_1", "熔炼模式：冶炼炉");
         add("gui.sophisticated_smeltery.transmute_mode_2", "熔炼模式：熔铸炉");
@@ -232,11 +290,10 @@ final class SmelteryLanguageProvider extends LanguageProvider {
         add("gui.sophisticated_smeltery.cast_lock_on", "模具已锁定");
         add("gui.sophisticated_smeltery.cast_lock_hint", "记住模具的物品及数据；消耗后从背包自动补充。再次点击解除锁定。");
         add("item.sophisticated_smeltery.melting_upgrade", "空白熔炼升级");
-        add("item.sophisticated_smeltery.melting_upgrade.tooltip", "让背包按绑定控制器的规则熔炼物品。");
         add("item.sophisticated_smeltery.melting_upgrade.bound", "%s升级");
         add("error.sophisticated_smeltery.one_controller", "只能安装一个熔炼控制器。");
         add("error.sophisticated_smeltery.bind_controller", "安装前请先绑定受支持的控制器。");
-        add("error.sophisticated_smeltery.empty_fluids", "移除控制器前，必须排空炉液和匠魂燃料储罐。");
+        add("error.sophisticated_smeltery.empty_fluids", "移除控制器前，必须排空液体和匠魂燃料储罐。");
         add("item.sophisticated_smeltery.scorched_alloyer_upgrade", "焦褐合金炉升级");
         add("item.sophisticated_smeltery.scorched_alloyer_upgrade.tooltip", "独立进行流体合金，可与熔炼升级共存。自带产物罐，九格组件槽支持八个原料储罐和一个燃料位。");
         add("error.sophisticated_smeltery.empty_alloyer", "排空产物罐及内部原料、燃料储罐后，才能移除此升级。");
@@ -258,14 +315,13 @@ final class SmelteryLanguageProvider extends LanguageProvider {
         add("gui.sophisticated_smeltery.fluid", "%s / %s mB");
         add("gui.sophisticated_smeltery.backpack_tank", "背包储罐 %s");
         add("gui.sophisticated_smeltery.tank_button", "储罐 %s");
-        add("gui.sophisticated_smeltery.transfer_hint", "左键：储罐注入炉内；右键：炉液转入储罐。");
+        add("gui.sophisticated_smeltery.transfer_hint", "左键：储罐注入炉内；右键：液体转入储罐。");
         add("item.sophisticated_smeltery.storage_spawner_upgrade", "刷怪笼升级");
         add("item.sophisticated_smeltery.storage_advanced_spawner_upgrade", "高级刷怪笼升级");
         add("item.sophisticated_smeltery.storage_spawner_upgrade.tooltip", "在存储位置按原生规则运行一个刷怪笼。");
         add("item.sophisticated_smeltery.storage_advanced_spawner_upgrade.tooltip", "忽略玩家距离和自然生成规则，保留空间、附近数量、刷怪间隔及红石控制。");
-        add("item.sophisticated_smeltery.storage_advanced_transmute_upgrade", "空白高级嬗变炉升级");
+        add("item.sophisticated_smeltery.storage_advanced_transmute_upgrade", "高级嬗变炉升级");
         add("item.sophisticated_smeltery.storage_advanced_transmute_upgrade.bound", "高级%s升级");
-        add("item.sophisticated_smeltery.storage_advanced_transmute_upgrade.tooltip", "支持嬗变、冶炼炉、熔铸炉三种模式，并可独立开关合金。");
         add("item.sophisticated_smeltery.storage_seared_casting_upgrade", "焦黑浇筑升级");
         add("item.sophisticated_smeltery.storage_advanced_seared_casting_upgrade", "高级焦黑浇筑升级");
         add("item.sophisticated_smeltery.storage_advanced_seared_casting_upgrade.tooltip", "优先使用炉内底层流体，也可使用储罐升级；支持手动或自动浇筑。");
@@ -275,7 +331,6 @@ final class SmelteryLanguageProvider extends LanguageProvider {
         add("item.sophisticated_smeltery.storage_scorched_casting_upgrade.tooltip", "按焦褐铸件台或铸造盆的规则浇筑，需要模具；可锁定模具并从存储补充。");
         add("item.sophisticated_smeltery.storage_advanced_scorched_casting_upgrade.tooltip", "支持手动或自动焦褐浇筑，需要模具；可锁定模具并从存储补充。");
         add("item.sophisticated_smeltery.storage_melting_upgrade", "空白熔炼升级");
-        add("item.sophisticated_smeltery.storage_melting_upgrade.tooltip", "让存储按绑定控制器的规则熔炼物品。");
         add("item.sophisticated_smeltery.storage_melting_upgrade.bound", "%s升级");
         add("item.sophisticated_smeltery.storage_scorched_alloyer_upgrade", "焦褐合金炉升级");
         add("item.sophisticated_smeltery.storage_scorched_alloyer_upgrade.tooltip", "独立进行流体合金，可与熔炼升级共存。自带产物罐，九格组件槽支持八个原料储罐和一个燃料位。");

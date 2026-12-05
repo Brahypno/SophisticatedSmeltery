@@ -15,7 +15,6 @@ import net.minecraft.world.item.crafting.ShapelessRecipe;
 import net.minecraft.world.level.Level;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.brahypno.sophisticated_smeltery.SophisticatedSmeltery;
-import org.brahypno.sophisticated_smeltery.furnace.ControllerBinding;
 
 /** A normal crafting recipe for recipe-book/JEI discovery, with exact rebinding remainders. */
 public final class VisibleControllerBindingRecipe extends ShapelessRecipe {
@@ -25,7 +24,7 @@ public final class VisibleControllerBindingRecipe extends ShapelessRecipe {
 
     public VisibleControllerBindingRecipe(ResourceLocation id, ItemStack controller, ItemStack upgrade) {
         super(id, SophisticatedSmeltery.id("controller_binding").toString(), CraftingBookCategory.MISC,
-                ControllerBinding.bind(upgrade, controller),
+                ControllerBindingRecipe.craftBinding(upgrade, controller),
                 NonNullList.of(Ingredient.EMPTY, Ingredient.of(upgrade), Ingredient.of(controller)));
         this.controller = controller;
         this.upgrade = upgrade;
