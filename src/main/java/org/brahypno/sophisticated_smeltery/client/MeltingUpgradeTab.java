@@ -17,7 +17,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
-import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.Button;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ButtonDefinition;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ButtonDefinitions;
@@ -34,7 +33,7 @@ import slimeknights.tconstruct.smeltery.client.screen.HeatingStructureScreen;
 import slimeknights.tconstruct.smeltery.client.screen.module.GuiFuelModule;
 import slimeknights.tconstruct.smeltery.client.screen.module.GuiSmelteryTank;
 
-public final class MeltingUpgradeTab extends UpgradeSettingsTab<MeltingUpgradeContainer> {
+public final class MeltingUpgradeTab extends SmelteryUpgradeTab<MeltingUpgradeContainer> {
     private static final int TAB_WIDTH = 138;
     private static final int TITLE_X = 20;
     private static final int POSITION_BUTTON_X = TAB_WIDTH - Dimension.SQUARE_12.width() - 6;
@@ -280,15 +279,7 @@ public final class MeltingUpgradeTab extends UpgradeSettingsTab<MeltingUpgradeCo
     }
 
     @Override protected void renderBg(GuiGraphics graphics, Minecraft minecraft, int mouseX, int mouseY) {
-        if (getWidth() <= 125) {
-            super.renderBg(graphics, minecraft, mouseX, mouseY);
-        } else {
-            // Skip the texture's entire left corner, keeping the attachment edge continuous.
-            int half = getHeight() / 2;
-            GuiHelper.renderTiledControlBackground(graphics, x, y, getWidth(), getHeight(),
-                    134, 0, 122, 256, 0, 6, half, getHeight() - half);
-            graphics.blit(GuiHelper.GUI_CONTROLS, x - 3, y, 128, 256 - getHeight(), 3, getHeight());
-        }
+        super.renderBg(graphics, minecraft, mouseX, mouseY);
         if (!getContainer().isOpen()) return;
         GuiHelper.renderSlotsBackground(graphics, x + 4, y + 138, 3, 3);
         BucketTransferModeButton.renderContainerRow(graphics, x + 65, y + 139,

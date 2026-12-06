@@ -11,7 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import org.brahypno.sophisticated_smeltery.compat.StorageCompat;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
-import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.WidgetBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Dimension;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.GuiHelper;
@@ -24,7 +23,7 @@ import slimeknights.tconstruct.smeltery.client.screen.module.GuiFuelModule;
 import slimeknights.tconstruct.smeltery.client.screen.module.GuiTankModule;
 
 /** Keeps the existing 3x3 component and bucket-row layout, with eight ingredient tanks and one fuel slot. */
-public final class AlloyerUpgradeTab extends UpgradeSettingsTab<AlloyerUpgradeContainer> {
+public final class AlloyerUpgradeTab extends SmelteryUpgradeTab<AlloyerUpgradeContainer> {
     public AlloyerUpgradeTab(AlloyerUpgradeContainer container, Position position, StorageScreenBase<?> screen) {
         super(container, position, screen, container.getUpgradeStack().getHoverName(), container.getUpgradeStack().getHoverName());
         addHideableChild(new TankDisplay(new Position(x + 5, y + 24), 0, 106, 40));
@@ -63,12 +62,7 @@ public final class AlloyerUpgradeTab extends UpgradeSettingsTab<AlloyerUpgradeCo
         slots.get(10).y = y - screen.getGuiTop() + 139;
     }
     @Override protected void renderBg(GuiGraphics graphics, Minecraft minecraft, int mouseX, int mouseY) {
-        if (getWidth() <= 125) super.renderBg(graphics, minecraft, mouseX, mouseY);
-        else {
-            int half = getHeight() / 2;
-            GuiHelper.renderTiledControlBackground(graphics, x, y, getWidth(), getHeight(), 134, 0, 122, 256, 0, 6, half, getHeight() - half);
-            graphics.blit(GuiHelper.GUI_CONTROLS, x - 3, y, 128, 256 - getHeight(), 3, getHeight());
-        }
+        super.renderBg(graphics, minecraft, mouseX, mouseY);
         if (!getContainer().isOpen()) return;
         GuiHelper.renderSlotsBackground(graphics, x + 4, y + 138, 3, 3);
         BucketTransferModeButton.renderContainerRow(graphics, x + 65, y + 139, getContainer().getUpgradeWrapper().getContainers().getStackInSlot(0).isEmpty());

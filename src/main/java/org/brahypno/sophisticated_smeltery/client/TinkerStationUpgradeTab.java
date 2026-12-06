@@ -10,7 +10,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
-import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.TextBox;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ToggleButton;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.WidgetBase;
@@ -22,7 +21,7 @@ import slimeknights.tconstruct.library.recipe.partbuilder.Pattern;
 import slimeknights.tconstruct.library.tools.layout.StationSlotLayout;
 
 /** Native layout picker, slot artwork and filters in a storage upgrade sidebar. */
-public final class TinkerStationUpgradeTab extends UpgradeSettingsTab<TinkerStationUpgradeContainer> {
+public final class TinkerStationUpgradeTab extends SmelteryUpgradeTab<TinkerStationUpgradeContainer> {
     public static final int LAYOUT_COLUMNS = 5;
     private static final int PICKER_TOP = 26;
     private final int layoutRows, inputTop, resultTop;

@@ -9,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
-import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.WidgetBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ToggleButton;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Dimension;
@@ -19,7 +18,7 @@ import slimeknights.tconstruct.library.recipe.partbuilder.Pattern;
 import slimeknights.tconstruct.library.utils.Util;
 
 /** The familiar upgrade sidebar with Tinkers' native four-by-four pattern picker. */
-public final class PartBuilderUpgradeTab extends UpgradeSettingsTab<PartBuilderUpgradeContainer> {
+public final class PartBuilderUpgradeTab extends SmelteryUpgradeTab<PartBuilderUpgradeContainer> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("tconstruct", "textures/gui/part_builder.png");
     private float scrollProgress;
 

@@ -15,7 +15,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.fluids.FluidStack;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
-import net.p3pp3rf1y.sophisticatedcore.client.gui.UpgradeSettingsTab;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.WidgetBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Dimension;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.GuiHelper;
@@ -28,7 +27,7 @@ import slimeknights.tconstruct.library.client.GuiUtil;
 import slimeknights.tconstruct.smeltery.TinkerSmeltery;
 import slimeknights.tconstruct.smeltery.client.screen.HeatingStructureScreen;
 
-public final class CastingUpgradeTab extends UpgradeSettingsTab<CastingUpgradeContainer> {
+public final class CastingUpgradeTab extends SmelteryUpgradeTab<CastingUpgradeContainer> {
     private static final ElementScreen FLOW_ARROW = new ElementScreen(HeatingStructureScreen.BACKGROUND, 124, 87, 18, 14, 256, 256);
 
     static void renderAutomaticIcon(GuiGraphics graphics, int x, int y, boolean active) {
@@ -74,15 +73,7 @@ public final class CastingUpgradeTab extends UpgradeSettingsTab<CastingUpgradeCo
         slots.get(1).y = y - screen.getGuiTop() + 28;
     }
     @Override protected void renderBg(GuiGraphics graphics, Minecraft minecraft, int mouseX, int mouseY) {
-        if (getWidth() <= 125) {
-            super.renderBg(graphics, minecraft, mouseX, mouseY);
-        } else {
-            // Exclude both the duplicate left border and its corner from the tiled interior.
-            int half = getHeight() / 2;
-            GuiHelper.renderTiledControlBackground(graphics, x, y, getWidth(), getHeight(),
-                    134, 0, 122, 256, 0, 6, half, getHeight() - half);
-            graphics.blit(GuiHelper.GUI_CONTROLS, x - 3, y, 128, 256 - getHeight(), 3, getHeight());
-        }
+        super.renderBg(graphics, minecraft, mouseX, mouseY);
         if (!getContainer().isOpen()) return;
         GuiHelper.renderSlotsBackground(graphics, x + 7, y + 27, 1, 1);
         GuiHelper.renderSlotsBackground(graphics, x + 100, y + 27, 1, 1);
