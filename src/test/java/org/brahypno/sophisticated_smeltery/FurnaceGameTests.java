@@ -303,6 +303,37 @@ public final class FurnaceGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID, batch = "recipe_reload")
+    public static void meltingTemperatureStaysStableBetweenRenewableBurns(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var lava = new FluidTank(1000);
+        lava.fill(new FluidStack(Fluids.LAVA, 1000), IFluidHandler.FluidAction.EXECUTE);
+        var controller = new ItemStack(TinkerSmeltery.smelteryController);
+        var furnace = new NativeFurnace(controller, new CompoundTag(), () -> List.of(lava), () -> {});
+        furnace.resize(9, 1);
+        var inventory = new ItemStackHandler(1);
+        inventory.setStackInSlot(0, new ItemStack(Items.GOLD_INGOT));
+        furnace.bindInputs(level, inventory, new int[]{0});
+        furnace.tick(true, 0);
+        int hot = furnace.heatingTemperature();
+        helper.assertTrue(hot >= furnace.melting().getRequiredTemp(0) && furnace.fuel().hasFuel(), "The recipe can run on lava");
+        furnace.fuel().set(0, 1);
+        int remainingLava = lava.getFluidAmount();
+        furnace.tick(true, 3);
+        helper.assertTrue(!furnace.fuel().hasFuel() && furnace.heatingTemperature() == 0 && furnace.displayedHeatingTemperature() == hot
+                && lava.getFluidAmount() == remainingLava, "Fuel renews next tick without a false cold warning or an early drain");
+        var clientSnapshot = new NativeFurnace(controller, furnace.save(), List::of, () -> {});
+        helper.assertTrue(clientSnapshot.displayedHeatingTemperature() == hot, "A received fuel snapshot keeps the melting bar warm");
+        furnace.tick(true, 4);
+        helper.assertTrue(furnace.heatingTemperature() == hot && furnace.displayedHeatingTemperature() == hot
+                && lava.getFluidAmount() < remainingLava, "The next ignition pays for the next burn normally");
+        lava.setFluid(FluidStack.EMPTY);
+        furnace.fuel().set(0, 1);
+        furnace.tick(true, 7);
+        helper.assertTrue(furnace.displayedHeatingTemperature() == 0, "Genuine fuel exhaustion still shows the cold warning");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = SophisticatedSmeltery.MODID, batch = "recipe_reload")
     public static void switchingTemperaturePreservesPaidBurnAcrossReload(GameTestHelper helper) {
         var manager = helper.getLevel().getRecipeManager();
         var original = new ArrayList<>(manager.getRecipes());

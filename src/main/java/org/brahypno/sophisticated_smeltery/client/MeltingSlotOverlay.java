@@ -40,8 +40,9 @@ final class MeltingSlotOverlay extends UpgradeInventoryControlBase {
     }
 
     private int currentTemperature() {
-        var furnace = container.getUpgradeWrapper().getFurnace();
-        return furnace == null ? 0 : furnace.heatingTemperature();
+        var wrapper = container.getUpgradeWrapper();
+        var furnace = wrapper.getFurnace();
+        return furnace == null || !wrapper.isHeating() ? 0 : furnace.displayedHeatingTemperature();
     }
 
     private static Slot hoveredHeatBar(StorageScreenBase<?> screen, MeltingUpgradeContainer container, double mouseX, double mouseY) {

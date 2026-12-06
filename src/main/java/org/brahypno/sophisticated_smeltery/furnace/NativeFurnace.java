@@ -42,6 +42,7 @@ public final class NativeFurnace {
     private int[] previousTimes = new int[0];
     private IItemHandler boundInventory;
     private int baseCapacity;
+    private int nextFuelTemperature;
     private int transmuteMode;
     private boolean transmuteAlloying;
 
@@ -63,6 +64,7 @@ public final class NativeFurnace {
         fuel = new PortableFuelModule(controller, fuelSources, this::requiredFuelTemperature);
         ((HeatingControllerAccess)controller).sophisticatedsmeltery$setFuel(fuel);
         fuel.readFromTag(state.getCompound("fuel"));
+        nextFuelTemperature = state.getInt("nextFuelTemperature");
         controller.getTank().read(state.getCompound("tank"));
         baseCapacity = state.getInt("baseCapacity");
         dimensions = new FurnaceDimensions(state.getInt("x"), state.getInt("y"), state.getInt("z"),
@@ -88,6 +90,9 @@ public final class NativeFurnace {
     }
     public int fluidRevision() { return ((PortableController)controller).sophisticatedsmeltery$getFluidRevision(); }
     public int heatingTemperature() { return (fuel.hasFuel() ? fuel.getTemperature() : 0) + heatPolicy.temperatureBonus(controller); }
+    public int displayedHeatingTemperature() {
+        return fuel.hasFuel() ? heatingTemperature() : nextFuelTemperature + heatPolicy.temperatureBonus(controller);
+    }
     public void updateHeatComponents(IItemHandler components) {
         heatPolicy.updateComponents(controller, components, dimensions.volume() > 0);
     }
@@ -232,7 +237,14 @@ public final class NativeFurnace {
         int phase = (int)(gameTime & 3);
         if (phase == 3) {
             // Do not call the native phase that writes ACTIVE to a world block.
-            if (heating && fuel.hasFuel()) fuel.decreaseFuel(((HeatingControllerAccess)controller).sophisticatedsmeltery$getFuelRate());
+            if (heating && fuel.hasFuel()) {
+                fuel.decreaseFuel(((HeatingControllerAccess)controller).sophisticatedsmeltery$getFuelRate());
+                if (!fuel.hasFuel()) {
+                    // Ignition runs next tick. Publish the available temperature without consuming fuel early.
+                    int available = fuel.findFuel(false);
+                    nextFuelTemperature = available > 0 && melting().canHeat(available + heatPolicy.temperatureBonus(controller)) ? available : 0;
+                }
+            }
         } else if (heating) {
             // Actual virtual dispatch preserves Smeltery/Foundry/third-party heat policies.
             // Only 0..2 are supplied: native entity scanning at tick 12 cannot run.
@@ -241,7 +253,13 @@ public final class NativeFurnace {
                 for (int index = 0; index < previousTimes.length; index++) previousTimes[index] = melting().getCurrentTime(index);
             }
             access.sophisticatedsmeltery$setTick(phase);
-            if (phase == 0) fuel.heatWithFuelSelection(access::sophisticatedsmeltery$heat);
+            if (phase == 0) {
+                if (nextFuelTemperature != 0) {
+                    nextFuelTemperature = 0;
+                    changed();
+                }
+                fuel.heatWithFuelSelection(access::sophisticatedsmeltery$heat);
+            }
             else access.sophisticatedsmeltery$heat();
             if (phase == 1) {
                 for (int index = 0; index < previousTimes.length; index++) {
@@ -269,6 +287,7 @@ public final class NativeFurnace {
         CompoundTag state = new CompoundTag();
         state.put("tank", controller.getTank().write(new CompoundTag()));
         state.put("fuel", fuel.writeToTag(new CompoundTag()));
+        if (nextFuelTemperature != 0) state.putInt("nextFuelTemperature", nextFuelTemperature);
         // Transmute heaters can keep the native controller active without fuel.
         state.putBoolean("hasHeat", fuel.hasFuel() || heatPolicy.temperatureBonus(controller) > 0);
         ListTag progress = new ListTag();

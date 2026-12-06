@@ -321,7 +321,7 @@ public final class MeltingUpgradeTab extends SmelteryUpgradeTab<MeltingUpgradeCo
         private int currentTemperature() {
             var wrapper = getContainer().getUpgradeWrapper();
             var furnace = wrapper.getFurnace();
-            return wrapper.isHeating() && furnace.dimensions().volume() > 0 ? furnace.heatingTemperature() : 0;
+            return wrapper.isHeating() && furnace.dimensions().volume() > 0 ? furnace.displayedHeatingTemperature() : 0;
         }
 
         @Override protected void renderBg(GuiGraphics graphics, Minecraft minecraft, int mouseX, int mouseY) {
