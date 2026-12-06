@@ -9,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
-import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ToggleButton;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.WidgetBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Dimension;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Position;
@@ -31,11 +30,8 @@ public final class ModifierWorktableUpgradeTab extends SmelteryUpgradeTab<Modifi
         for (int index = 0; index < 16; index++) addHideableChild(new ModifierButton(new Position(x + 8 + index % 4 * 18, y + 26 + index / 4 * 18), index));
         addHideableChild(new ModifierScrollBar(new Position(x + 83, y + 26)));
         for (int slot = 0; slot < 3; slot++) addHideableChild(new InputHint(new Position(x + 9 + slot * 22, y + 124), slot));
-        var destination = screen.getMenu().getStorageWrapper().getStorageType().equals("backpack")
-                ? net.p3pp3rf1y.sophisticatedbackpacks.client.gui.SBPButtonDefinitions.SHIFT_CLICK_TARGET
-                : net.p3pp3rf1y.sophisticatedstorage.client.gui.StorageButtonDefinitions.SHIFT_CLICK_TARGET;
-        addHideableChild(new ToggleButton<>(new Position(x + 8, y + 151), destination,
-                button -> { if (button == 0) container.toggleDestination(); }, () -> getContainer().getUpgradeWrapper().shiftIntoStorage()));
+        addHideableChild(createShiftClickTargetButton(new Position(x + 8, y + 151), container::toggleDestination,
+                () -> getContainer().getUpgradeWrapper().shiftIntoStorage()));
         information = new TinkerStationInformationPanel(screen, container);
     }
     public TinkerStationInformationPanel information() { return information; }

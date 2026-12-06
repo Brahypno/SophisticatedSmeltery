@@ -11,7 +11,6 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.TextBox;
-import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ToggleButton;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.WidgetBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Dimension;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Position;
@@ -60,11 +59,8 @@ public final class TinkerStationUpgradeTab extends SmelteryUpgradeTab<TinkerStat
         name.setTextColorUneditable(0xffffffff);
         name.setValueWithoutNotification(container.getUpgradeWrapper().itemName());
         name.setResponder(container::rename);
-        var destination = screen.getMenu().getStorageWrapper().getStorageType().equals("backpack")
-                ? net.p3pp3rf1y.sophisticatedbackpacks.client.gui.SBPButtonDefinitions.SHIFT_CLICK_TARGET
-                : net.p3pp3rf1y.sophisticatedstorage.client.gui.StorageButtonDefinitions.SHIFT_CLICK_TARGET;
-        addCrafting(new ToggleButton<>(new Position(x + 8, y + inputTop), destination,
-                button -> { if (button == 0) container.toggleDestination(); }, () -> getContainer().getUpgradeWrapper().shiftIntoStorage()));
+        addCrafting(createShiftClickTargetButton(new Position(x + 8, y + inputTop), container::toggleDestination,
+                () -> getContainer().getUpgradeWrapper().shiftIntoStorage()));
         addCrafting(new Status(new Position(x + 94, y + resultTop)));
         information = new TinkerStationInformationPanel(screen, container);
     }

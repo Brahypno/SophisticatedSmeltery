@@ -10,7 +10,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.StorageScreenBase;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.WidgetBase;
-import net.p3pp3rf1y.sophisticatedcore.client.gui.controls.ToggleButton;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Dimension;
 import net.p3pp3rf1y.sophisticatedcore.client.gui.utils.Position;
 import org.brahypno.sophisticated_smeltery.upgrade.PartBuilderUpgradeContainer;
@@ -30,11 +29,8 @@ public final class PartBuilderUpgradeTab extends SmelteryUpgradeTab<PartBuilderU
         addHideableChild(new PatternScrollBar(new Position(x + 83, y + 26)));
         addHideableChild(new InputHint(new Position(x + 9, y + 106), 0));
         addHideableChild(new InputHint(new Position(x + 33, y + 106), 1));
-        var destination = screen.getMenu().getStorageWrapper().getStorageType().equals("backpack")
-                ? net.p3pp3rf1y.sophisticatedbackpacks.client.gui.SBPButtonDefinitions.SHIFT_CLICK_TARGET
-                : net.p3pp3rf1y.sophisticatedstorage.client.gui.StorageButtonDefinitions.SHIFT_CLICK_TARGET;
-        addHideableChild(new ToggleButton<>(new Position(x + 8, y + 145), destination,
-                button -> { if (button == 0) container.toggleDestination(); }, () -> getContainer().getUpgradeWrapper().shiftIntoStorage()));
+        addHideableChild(createShiftClickTargetButton(new Position(x + 8, y + 145), container::toggleDestination,
+                () -> getContainer().getUpgradeWrapper().shiftIntoStorage()));
     }
     private static Component text(String key, Object... args) { return Component.translatable("gui.sophisticated_smeltery." + key, args); }
     private int hiddenRows() { return Math.max(0, (getContainer().getUpgradeWrapper().patterns().size() + 3) / 4 - 4); }
